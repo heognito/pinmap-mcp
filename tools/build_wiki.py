@@ -92,6 +92,9 @@ def main() -> None:
     parser.add_argument("repository", help="for example https://github.com/<owner>/pinmap-mcp")
     parser.add_argument("wiki", type=Path, help="a clone of <repository>.wiki.git")
     args = parser.parse_args()
+    # Browsers cannot open links and images with an SSH address, such as git@github.com:<owner>/pinmap-mcp
+    if not args.repository.startswith("https://"):
+        parser.error("the URL of the repository must start with https://")
 
     # Old pages are deleted, so refuse any directory that is not a repository of its own
     top = subprocess.run(

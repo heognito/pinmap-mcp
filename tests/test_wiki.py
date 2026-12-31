@@ -16,8 +16,8 @@ if not TOOL.exists():
 URL = "https://github.com/example/pinmap-mcp"
 
 
-def run(wiki: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, TOOL, URL, wiki], capture_output=True, text=True)
+def run(wiki: Path, url: str = URL) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, TOOL, url, wiki], capture_output=True, text=True)
 
 
 def test_links_point_to_pages_and_files(tmp_path):
@@ -45,3 +45,13 @@ def test_other_directories_are_refused(tmp_path):
     assert (tmp_path / "notes.md").exists()
     assert run(ROOT).returncode != 0
     assert (ROOT / "README.md").exists()
+
+
+def test_ssh_address_is_refused(tmp_path):
+    """Links and images with it do not work in a browser."""
+    subprocess.run(["git", "init", "-q", tmp_path], check=True)
+    (tmp_path / "Home.md").write_text("old")
+    result = run(tmp_path, "git@github.com:example/pinmap-mcp.git")
+    assert result.returncode != 0
+    assert "https://" in result.stderr
+    assert (tmp_path / "Home.md").read_text() == "old"
