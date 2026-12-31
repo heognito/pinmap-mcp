@@ -25,7 +25,7 @@ Look at the message at the bottom right of the map.
 |---|---|---|
 | Preparing the detailed map, Preparing OpenStreetMap | The map data is not ready yet | Wait. If the percentage does not change, [look at the log](#the-download-does-not-finish). Maps that are already in the chat do not change, so ask again |
 | Small roads are left out | The data has no small streets | Raise [`osm_zoom`](usage.md#zoom-level). With 12 or more, use a higher [`osm_detail`](usage.md#detail) or fewer places on one map |
-| Only a rough map outside Japan | There is no map data | Do not set `osm_zoom` to 0. If it is not 0, the client may drop `_meta` from results |
+| Only a rough map outside Japan | There is no map data | Do not set `osm_zoom` to 0. With `on-demand`, look for `Cannot download a part of the map` in the log, and check the connection to `https://build.protomaps.com`. Otherwise, the client may drop `_meta` from results |
 
 You can always open Google Maps or Apple Maps from the pin.
 

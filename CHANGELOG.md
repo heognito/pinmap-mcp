@@ -4,6 +4,15 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [CONTRIBUTING.md](CONTRIBUTING.md#versions) explains the version numbers.
 
+## Unreleased
+
+### Added
+
+- `osm_download = "on-demand"`: downloads only the areas that are shown, with every zoom level, instead of the whole world. Protomaps then learns which areas these are
+- Setting `osm_cache_days`: deletes the tiles of these areas when they were not used for 30 days. Every use starts the time again
+- Option `--osm-gc`: deletes the unused tiles right away
+- `osm.download` and `osm.cacheDays` in the NixOS module
+
 ## 1.0.1 - 2026-12-31
 
 The first version.

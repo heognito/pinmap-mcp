@@ -18,14 +18,20 @@
 # ----- OpenStreetMap data (places outside Japan, and Japan with japan_map = "osm") -----
 # Deepest zoom level to download, 0 to 15. 0 turns the data off.
 #   8: 0.6 GB (towns, main roads)   10: 4 GB   12: 18 GB   14: 70 GB (streets, buildings)
+# With osm_download = "on-demand", the default is 15, because only the shown areas are downloaded.
 #osm_zoom = 8
 
 # Where the data is kept.
 # Default: ~/.local/share/pinmap-mcp, or /var/lib/pinmap-mcp for the systemd service
 #osm_dir = "~/.local/share/pinmap-mcp"
 
-# "auto": download in the background when the server starts, "never": use only existing data
+# "auto": download the whole world in the background when the server starts
+# "on-demand": download only the areas that are shown. Protomaps then learns which areas these are
+# "never": use only existing data
 #osm_download = "auto"
+
+# With "on-demand", delete map tiles that were not used for this many days. Every use starts the time again.
+#osm_cache_days = 30
 
 # How much map data is put in one map: "performance" (0.35 MB), "standard" (0.7 MB), "quality" (3 MB).
 # "quality" needs a client that accepts large results.

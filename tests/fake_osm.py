@@ -140,7 +140,11 @@ def serve(archive, key=KEY):
         def log_message(self, *_):
             pass
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    class Server(ThreadingHTTPServer):
+        # The default of 5 makes parallel connections wait for a second
+        request_queue_size = 64
+
+    server = Server(("127.0.0.1", 0), Handler)
     server.archive, server.key, server.ranges, server.cut = archive, key, [], None
     server.url = f"http://127.0.0.1:{server.server_port}/"
     threading.Thread(target=server.serve_forever, daemon=True).start()

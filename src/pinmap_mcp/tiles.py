@@ -11,6 +11,7 @@ import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
+from pinmap_mcp.cache import TileCache
 from pinmap_mcp.geo import Point, in_japan
 from pinmap_mcp.pmtiles import Archive, FormatError, read_varints, write_varint
 
@@ -28,6 +29,8 @@ TILE = 256
 # Coordinates in tiles (0 to 4096) are rounded to this, which is one pixel at the normal size.
 # The deepest zoom is not rounded, because the view enlarges it
 GRID = 8
+# When tiles are downloaded on demand, stop after this many that do not fit
+MAX_SKIPPED = 8
 
 
 @dataclass(frozen=True)
@@ -177,7 +180,7 @@ def trim_tile(data: bytes, zoom: int, grid: int = 1) -> bytes:
 
 
 @functools.lru_cache(maxsize=256)
-def _packed(archive: Archive, z: int, x: int, y: int) -> str | None:
+def _packed(archive: Archive | TileCache, z: int, x: int, y: int) -> str | None:
     data = archive.tile(z, x, y)
     if data is None:
         return None
@@ -219,7 +222,9 @@ def _covering(z: int, center: Point, width: float, height: float) -> list[tuple[
     return sorted(((z, x, y) for x in xs for y in ys), key=lambda t: math.dist(t[1:], middle))
 
 
-def cut_out(archive: Archive, points: Sequence[Point], detail: Detail, japan: bool = False) -> dict | None:
+def cut_out(
+    archive: Archive | TileCache, points: Sequence[Point], detail: Detail, japan: bool = False
+) -> dict | None:
     """Make the map around the pins ready for the view.
 
     The points must fit on one map, with longitudes from unwrap.
@@ -245,26 +250,32 @@ def cut_out(archive: Archive, points: Sequence[Point], detail: Detail, japan: bo
     # 2. The first look
     first = min(deepest, zoom - 1)
     pixels = TILE << zoom
-    tiles += _covering(first, center, WIDTH / pixels, HEIGHT / pixels)
+    look = _covering(first, center, WIDTH / pixels, HEIGHT / pixels)
     # 3. After zooming in near the pins. Without japan, places there use the GSI map instead
     drawn = [spot for point, spot in zip(points, spots, strict=True) if japan or not in_japan(*point)]
-    near = [
-        [_covering(z, spot, 1 / (1 << z), 1 / (1 << z)) for spot in drawn]
-        for z in range(deepest, first, -detail.step)
-    ]
+    # On demand, every zoom is there under the pins, also between the zoomed-out map and the first look
+    zooms = range(deepest, base, -1) if archive.on_demand else range(deepest, first, -detail.step)
+    near = [[_covering(z, spot, 1 / (1 << z), 1 / (1 << z)) for spot in drawn] for z in zooms]
     # First the tiles right under every pin at all zooms, then their neighbors
-    for rank in range(4):
-        for groups in reversed(near):
-            tiles += [group[rank] for group in groups if rank < len(group)]
+    ranks = [
+        [group[rank] for groups in reversed(near) for group in groups if rank < len(group)]
+        for rank in range(4)
+    ]
+    # On demand, all zooms under the pins matter more than sharp edges of the first look
+    parts = [ranks[0], look, *ranks[1:]] if archive.on_demand else [look, *ranks]
+    tiles += [tile for part in parts for tile in part]
 
     chosen: dict[str, str] = {}
-    size = 0
-    for z, x, y in dict.fromkeys(tiles):
-        x %= 1 << z
+    size = skipped = 0
+    # Across the date line, x starts again at 0
+    for z, x, y in archive.available(list(dict.fromkeys((z, x % (1 << z), y) for z, x, y in tiles))):
         packed = _packed(archive, z, x, y)
-        if packed is None or f"{z}/{x}/{y}" in chosen:
+        if packed is None:
             continue
         if size + len(packed) > detail.limit:
+            skipped += 1
+            if archive.on_demand and skipped >= MAX_SKIPPED:
+                break
             continue
         chosen[f"{z}/{x}/{y}"] = packed
         size += len(packed)

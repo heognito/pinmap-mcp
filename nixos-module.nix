@@ -12,6 +12,7 @@ let
   socketHost = if cfg.host == "localhost" then "127.0.0.1" else cfg.host;
   socketAddress = if lib.hasInfix ":" socketHost then "[${socketHost}]" else socketHost;
 
+  onDemand = cfg.osm.zoom > 0 && cfg.osm.download == "on-demand";
   osmArguments = [ "--osm-zoom" (toString cfg.osm.zoom) ];
   # Every setting is an option here, so a file in /etc must not change anything
   command = arguments: lib.escapeShellArgs ([
@@ -43,7 +44,7 @@ let
     SystemCallArchitectures = "native";
     SystemCallFilter = [ "@system-service" ];
   };
-  # The server itself never connects to the internet
+  # Without on-demand, the server itself never connects to the internet
   onlyLocal = mkIf local {
     IPAddressAllow = [ "localhost" ];
     IPAddressDeny = [ "any" ];
@@ -93,11 +94,30 @@ in
     osm = {
       zoom = mkOption {
         type = types.ints.between 0 15;
-        default = 8;
+        default = if cfg.osm.download == "on-demand" then 15 else 8;
+        defaultText = lib.literalExpression ''if osm.download == "on-demand" then 15 else 8'';
         description = ''
           Deepest zoom level of the OpenStreetMap data, which is used outside Japan and with japanMap = "osm".
           8 is 0.6 GB, 10 is 4 GB, 12 is 18 GB and 14 is 70 GB. 0 turns the data off.
           It is kept in /var/lib/pinmap-mcp. A lower number does not make existing data smaller.
+        '';
+      };
+
+      download = mkOption {
+        type = types.enum [ "auto" "on-demand" ];
+        default = "auto";
+        description = ''
+          "auto" downloads the whole world up to osm.zoom. "on-demand" downloads only the areas that are shown.
+          The server then needs internet access, and Protomaps learns which areas these are.
+        '';
+      };
+
+      cacheDays = mkOption {
+        type = types.ints.positive;
+        default = 30;
+        description = ''
+          With download = "on-demand", map tiles that were not used for this many days are deleted.
+          Every use starts the time again.
         '';
       };
 
@@ -121,7 +141,7 @@ in
         wantedBy = mkIf (!cfg.socketActivation) [ "multi-user.target" ];
         serviceConfig = mkMerge [
           hardening
-          onlyLocal
+          (mkIf (!onDemand) onlyLocal)
           {
             ExecStart = command [
               "--transport" "streamable-http"
@@ -129,8 +149,9 @@ in
               "--port" (toString cfg.port)
               "--japan-map" cfg.japanMap
               "--osm-detail" cfg.osm.detail
-              # pinmap-mcp-download does this, so that the server needs no internet access
-              "--osm-download" "never"
+              "--osm-cache-days" (toString cfg.osm.cacheDays)
+              # Without on-demand, pinmap-mcp-download does this, so that the server needs no internet access
+              "--osm-download" (if onDemand then "on-demand" else "never")
             ];
             Restart = "on-failure";
             RestartSec = 10;
@@ -148,7 +169,7 @@ in
       };
     })
 
-    (mkIf (cfg.osm.zoom > 0) {
+    (mkIf (cfg.osm.zoom > 0 && !onDemand) {
       # Download in the background after nixos-rebuild and after boot. A timer starts it, because
       # nixos-rebuild would otherwise wait for the end of the download
       systemd.timers.pinmap-mcp-download = {

@@ -7,7 +7,7 @@ import functools
 import gzip
 import struct
 from bisect import bisect_right
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
@@ -145,6 +145,9 @@ def pack_directory(entries: Iterable[Entry]) -> bytes:
 class Archive:
     """Read tiles one by one from a local PMTiles file. Safe to use from several threads."""
 
+    # Whether tiles are downloaded when they are needed, as in cache.py
+    on_demand = False
+
     def __init__(self, path: Path) -> None:
         self.path = path
         with path.open("rb") as file:
@@ -157,6 +160,10 @@ class Archive:
     @property
     def max_zoom(self) -> int:
         return self.header.max_zoom
+
+    def available(self, tiles: Sequence[tuple[int, int, int]]) -> Iterator[tuple[int, int, int]]:
+        """The tiles that can be read now. Here they are all in the file."""
+        return iter(tiles)
 
     def _read(self, offset: int, length: int) -> bytes:
         with self.path.open("rb") as file:

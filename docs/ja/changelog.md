@@ -4,6 +4,15 @@
 
 書き方は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に従う。版の付け方は[開発に参加する](contributing.md#版の付け方)にある。
 
+## Unreleased
+
+### 追加
+
+- `osm_download = "on-demand"`: 世界全体ではなく、表示した場所だけを、すべてのズームでダウンロードする。どの地域かは Protomaps に伝わる
+- 設定 `osm_cache_days`: その場所のタイルを、30 日使われなかったら消す。使うたびに、期限は延びる
+- オプション `--osm-gc`: 使われていないタイルを今すぐ消す
+- NixOS のモジュールの `osm.download` と `osm.cacheDays`
+
 ## 1.0.1 - 2026-12-31
 
 最初の版。
