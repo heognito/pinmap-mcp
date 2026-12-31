@@ -1,0 +1,59 @@
+# Maintainer: heognito
+#
+# Builds from the commit that is checked out in this repository. Uncommitted changes are not included.
+#   cd packaging/arch && makepkg -si
+# To publish it (for example on the AUR), set url and use a release as the source:
+#   source=("git+$url.git#tag=v$pkgver")
+
+pkgname=pinmap-mcp
+pkgver=1.0.1
+pkgrel=1
+pkgdesc="MCP server that shows places on an interactive map inside the chat"
+arch=(x86_64 aarch64)
+license=('MIT AND BSD-2-Clause AND BSD-3-Clause AND ISC')
+makedepends=(git uv python)
+backup=(etc/pinmap-mcp/config.toml)
+install=pinmap-mcp.install
+# The Python packages in uv.lock contain compiled libraries that are already stripped
+options=(!strip !debug)
+source=("$pkgname::git+file://$(git -C "${startdir:-.}" rev-parse --show-toplevel)")
+sha256sums=(SKIP)
+
+pkgver() {
+  cd "$pkgname"
+  sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1
+}
+
+package() {
+  cd "$pkgname"
+
+  # Everything goes into /opt/pinmap-mcp, with the exact versions and hashes in uv.lock.
+  # It does not touch the Python packages of the system
+  export UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+  export UV_PROJECT_ENVIRONMENT="$pkgdir/opt/$pkgname"
+  uv venv --relocatable "$UV_PROJECT_ENVIRONMENT"
+  uv sync --locked --no-dev --no-editable
+  # Files that name the build directory or are only needed by uv
+  rm -f "$UV_PROJECT_ENVIRONMENT"/{.lock,.gitignore,CACHEDIR.TAG} "$UV_PROJECT_ENVIRONMENT"/bin/activate*
+  find "$UV_PROJECT_ENVIRONMENT" -path '*pinmap_mcp-*' \( -name direct_url.json -o -name uv_cache.json \) -delete
+
+  # Compile here, because users cannot write to /opt. -s removes the build directory from the files
+  /usr/bin/python3 -m compileall -q -s "$pkgdir" "$UV_PROJECT_ENVIRONMENT/lib"
+
+  # The compiled libraries work only with this minor version of Python
+  local minor
+  minor=$(/usr/bin/python3 -c 'import sys; print(sys.version_info.minor)')
+  depends=("python>=3.$minor" "python<3.$((minor + 1))")
+
+  install -d "$pkgdir/usr/bin"
+  ln -s "/opt/$pkgname/bin/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 packaging/config.toml "$pkgdir/etc/$pkgname/config.toml"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" packaging/systemd/pinmap-mcp.{service,socket}
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD_PARTY_NOTICES.md
+  # The same layout as in the repository, so that the links between the documents work
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" \
+    README.md README.ja.md SECURITY.md CONTRIBUTING.md CHANGELOG.md THIRD_PARTY_NOTICES.md
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/docs" docs/*.md
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/docs/ja" docs/ja/*.md
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/docs/images" docs/images/*
+}

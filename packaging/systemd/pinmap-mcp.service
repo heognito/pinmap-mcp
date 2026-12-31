@@ -1,0 +1,39 @@
+[Unit]
+Description=Map MCP server (Streamable HTTP)
+Documentation=file:///usr/share/doc/pinmap-mcp/docs/usage.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# Settings: /etc/pinmap-mcp/config.toml
+ExecStart=/opt/pinmap-mcp/bin/pinmap-mcp --transport streamable-http
+Restart=on-failure
+RestartSec=10
+
+# Runs as its own temporary user. The map data is kept in /var/lib/pinmap-mcp
+DynamicUser=yes
+StateDirectory=pinmap-mcp
+# Downloading map data must not slow down other work
+Nice=10
+IOSchedulingClass=idle
+
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

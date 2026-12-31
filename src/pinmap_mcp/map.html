@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map</title>
+<style>/*__LEAFLET_CSS__*/</style>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { font-family: system-ui, sans-serif; }
+  #map { height: 100%; min-height: 240px; background: #dfe5ea; }
+  #message { padding: 16px; color: var(--color-text-secondary, #666); font-size: 14px; }
+  [hidden] { display: none !important; }
+  .pin { display: grid; place-items: center; box-sizing: border-box; background: #c62828; color: #fff;
+    border: 2px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    width: 30px; height: 30px; box-shadow: 0 1px 4px rgb(0 0 0 / 50%); }
+  .pin span { transform: rotate(45deg); font: 700 13px system-ui, sans-serif; }
+  .leaflet-container { font-family: inherit; }
+
+  /* Popup. Buttons are at least 44px, large enough for fingers */
+  .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 4px 18px rgb(0 0 0 / 25%); }
+  .leaflet-popup-content { margin: 14px; min-width: 212px; font-size: 14px; line-height: 1.5; }
+  .leaflet-container a.leaflet-popup-close-button { display: grid; place-items: center; top: 2px; right: 2px;
+    width: 44px; height: 44px; font-size: 0; touch-action: manipulation; }
+  a.leaflet-popup-close-button::before { content: ""; grid-area: 1 / 1; width: 28px; height: 28px;
+    border-radius: 50%; background: #eceff1; transition: background .15s; }
+  a.leaflet-popup-close-button::after { content: ""; grid-area: 1 / 1; z-index: 1; width: 12px; height: 12px;
+    background: linear-gradient(45deg, transparent 43%, #455a64 43% 57%, transparent 57%),
+      linear-gradient(-45deg, transparent 43%, #455a64 43% 57%, transparent 57%); }
+  a.leaflet-popup-close-button:hover::before, a.leaflet-popup-close-button:active::before { background: #cfd8dc; }
+  .leaflet-popup-close-button > span { display: none; }
+  .popup b { display: block; padding-right: 32px; font-size: 15px; overflow-wrap: anywhere; }
+  .popup p { margin: 4px 0 0; color: #455a64; white-space: pre-line; overflow-wrap: anywhere; }
+  .popup .links { display: grid; gap: 8px; margin-top: 12px; }
+  .leaflet-container a.button { display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-sizing: border-box; min-height: 44px; padding: 8px 14px; border-radius: 10px; font-size: 14px;
+    font-weight: 600; text-decoration: none; touch-action: manipulation; transition: filter .15s; }
+  .leaflet-container a.button.google { background: #1a73e8; color: #fff; }
+  .leaflet-container a.button.apple { background: #1c1c1e; color: #fff; }
+  .leaflet-container a.button:hover { filter: brightness(1.15); }
+  .leaflet-container a.button:active { filter: brightness(.85); }
+  .button svg { flex: none; width: 16px; height: 16px; }
+  a.button:focus-visible, .leaflet-popup-close-button:focus-visible { outline: 3px solid #90caf9; outline-offset: 2px; }
+  /* On narrow screens the popup would cover the buttons at the top, so hide them while it is open */
+  @media (max-width: 520px) { .has-popup .leaflet-top { visibility: hidden; } }
+  /* On touch screens, also enlarge the buttons of the map and the area around pins */
+  @media (pointer: coarse) {
+    .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+    .leaflet-control-layers label { display: block; padding: 10px 6px; font-size: 15px; }
+    .pin::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+  }
+  .notice { background: rgb(255 255 255 / 90%); color: #333; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+  .leaflet-control-attribution { font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="message" role="status"></div>
+<div id="map" hidden></div>
+<script>/*__LEAFLET_JS__*/</script>
+<script>/*__PROTOMAPS_JS__*/</script>
+<script>
+"use strict";
+// Messages between this view and the chat page (the host) follow MCP Apps
+// https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
+
+// TILE_ORIGIN in server.py allows this site. Keep both equal
+const TILE_ORIGIN = "https://cyberjapandata.gsi.go.jp";
+const CREDIT_URL = "https://maps.gsi.go.jp/development/ichiran.html";
+// Credit that GSI requires on the standard map at small scales
+const SHORELINE = "Shoreline data is derived from: United States. National Imagery and Mapping Agency. " +
+  "&quot;Vector Map Level 0 (VMAP0).&quot; Bethesda, MD: Denver, CO: The Agency; USGS Information Services, 1997.";
+const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' +
+  ' (<a href="https://protomaps.com">Protomaps</a>)';
+// Where the OpenStreetMap map is in _meta. Keep it equal to OSM_META in server.py
+const OSM_META = "pinmap-mcp/osm";
+// If the OpenStreetMap map is coarser than this zoom, tell the user that small roads are missing
+const STREET_ZOOM = 12;
+const HEIGHT = 440;
+// GSI has the whole world up to zoom 8, and Japan up to 18
+const WORLD_ZOOM = 8;
+const DETAIL_ZOOM = 18;
+// The world map is stretched up to this zoom. Beyond it, it is too blurry to be useful
+const STRETCH_ZOOM = 10;
+
+// ----- Language -----
+// Japanese or English. The host may say which one, and otherwise it is the language of the browser
+const TEXTS = {
+  en: {
+    loading: "Preparing the map…",
+    cancelled: "The map was cancelled",
+    failed: "The map could not be shown",
+    split: "These places are far apart, so they are shown on separate maps",
+    google: "Open in Google Maps",
+    apple: "Open in Apple Maps",
+    close: "Close",
+    map: "Map",
+    photo: "Photo",
+    gsi: "GSI Tiles (Geospatial Information Authority of Japan)",
+    preparing: (progress) => `Preparing the detailed map${progress && ` (${progress})`}. Only a rough map for now`,
+    preparingJapan: (progress) => `Preparing OpenStreetMap${progress && ` (${progress})`}. Showing the GSI map for now`,
+    rough: "Only a rough map outside Japan. Use the buttons on a pin for details",
+    noStreets: "Small roads are left out. Use the buttons on a pin for details",
+  },
+  ja: {
+    loading: "地図を準備しています…",
+    cancelled: "地図の表示は取り消されました",
+    failed: "地図を表示できませんでした",
+    split: "離れた場所があるため、地図を分けて表示します",
+    google: "Google マップで開く",
+    apple: "Apple マップで開く",
+    close: "閉じる",
+    map: "地図",
+    photo: "写真",
+    gsi: "地理院タイル",
+    preparing: (progress) => `詳しい地図を準備中です${progress && `（${progress}）`}。今は大まかな地図だけです`,
+    preparingJapan: (progress) => `OpenStreetMap の地図を準備中です${progress && `（${progress}）`}。今は国土地理院の地図です`,
+    rough: "海外は大まかな地図だけです。詳しくはピンのボタンから開いてください",
+    noStreets: "細かい道は省いています。詳しくはピンのボタンから開いてください",
+  },
+};
+let language, text;
+
+function setLanguage(locale) {
+  language = /^ja\b/i.test(locale) ? "ja" : "en";
+  text = TEXTS[language];
+  document.documentElement.lang = language;
+  // Replaced by the map or another message later
+  document.getElementById("message").textContent = text.loading;
+}
+setLanguage(navigator.language);
+
+// ----- Messages with the host -----
+let nextId = 1;
+const pending = new Map();
+
+function send(message) {
+  window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+}
+
+function request(method, params) {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    send({ id, method, params });
+  });
+}
+
+window.addEventListener("message", ({ source, data }) => {
+  if (source !== window.parent || !data || data.jsonrpc !== "2.0") return;
+  if (data.method === undefined) {
+    const waiting = pending.get(data.id);
+    pending.delete(data.id);
+    if (data.error) waiting?.reject(new Error(data.error.message));
+    else waiting?.resolve(data.result);
+    return;
+  }
+  if (data.method === "ui/notifications/tool-result") {
+    showResult(data.params);
+  } else if (data.method === "ui/notifications/tool-cancelled") {
+    showMessage(text.cancelled);
+  } else if (data.id !== undefined) {
+    // There is nothing to clean up, so only confirm teardown and ping
+    if (data.method === "ui/resource-teardown" || data.method === "ping") send({ id: data.id, result: {} });
+    else send({ id: data.id, error: { code: -32601, message: "Method not found" } });
+  }
+});
+
+// This frame cannot open links by itself, so ask the host
+function openLink(url) {
+  request("ui/open-link", { url }).catch(() => {});
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[href^='https://']");
+  if (!link) return;
+  event.preventDefault();
+  openLink(link.href);
+});
+
+// ----- View -----
+const messageElement = document.getElementById("message");
+const mapElement = document.getElementById("map");
+let map;
+
+function showMessage(message) {
+  messageElement.textContent = message;
+  messageElement.hidden = false;
+  mapElement.hidden = true;
+  send({ method: "ui/notifications/size-changed", params: { height: 60 } });
+}
+
+// Whether GSI has a detailed map there (roughly), without the coasts of Korea, China and Russia.
+// Keep it equal to in_japan in geo.py
+function inJapan({ lat, lng }) {
+  if (lat < 20 || lat > 45.6 || lng < 122.5 || lng > 154.5) return false;
+  if (lat > 38.6 && lng < 139) return false;
+  if (lat > 34.9 && lng < 130.9) return false;
+  if (lat > 31.9 && lng < 128.2) return false;
+  return true;
+}
+
+function tileLayers(id, extension) {
+  const url = `${TILE_ORIGIN}/xyz/${id}/{z}/{x}/{y}.${extension}`;
+  const attribution = `<a href="${CREDIT_URL}">${text.gsi}</a>`;
+  return L.layerGroup([
+    L.tileLayer(url, { attribution, minZoom: 2, maxZoom: STRETCH_ZOOM, maxNativeZoom: WORLD_ZOOM }),
+    L.tileLayer(url, {
+      attribution, minZoom: WORLD_ZOOM + 1, maxZoom: DETAIL_ZOOM, bounds: [[20, 122], [46, 155]],
+    }),
+  ]);
+}
+
+// ----- OpenStreetMap: other countries, and Japan if the server says so -----
+// The data is in the result, so nothing is requested here
+
+async function unpack(base64) {
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+// Gives the received tiles to protomaps-leaflet. A missing tile is made from a larger one that contains it
+function osmSource(tiles) {
+  // protomaps-leaflet decodes the tiles. It only calls getZxy, so this object can replace a PMTiles file
+  const reader = new protomapsL.PmtilesSource({
+    getZxy: async (z, x, y) => ({ data: await unpack(tiles[`${z}/${x}/${y}`]) }),
+  }, false);
+  const decoded = new Map();
+  const decode = (z, x, y, size) => {
+    const key = `${z}/${x}/${y}`;
+    if (!decoded.has(key)) decoded.set(key, reader.get({ z, x, y }, size));
+    return decoded.get(key);
+  };
+  return {
+    async get({ z, x, y }, size) {
+      let up = 0;
+      while (up < z && !tiles[`${z - up}/${x >> up}/${y >> up}`]) up++;
+      if (!tiles[`${z - up}/${x >> up}/${y >> up}`]) return new Map();
+      const whole = await decode(z - up, x >> up, y >> up, size);
+      return up === 0 ? whole : enlarge(whole, 2 ** up, x % 2 ** up, y % 2 ** up, size);
+    },
+  };
+}
+
+// Enlarges one part of a larger tile, at the given column and row, to the size of a whole tile
+function enlarge(layers, scale, column, row, size) {
+  const left = column * size, top = row * size, margin = size / 8;
+  const result = new Map();
+  for (const [name, features] of layers) {
+    const kept = [];
+    for (const feature of features) {
+      const { bbox } = feature;
+      const box = {
+        minX: bbox.minX * scale - left, maxX: bbox.maxX * scale - left,
+        minY: bbox.minY * scale - top, maxY: bbox.maxY * scale - top,
+      };
+      if (box.maxX < -margin || box.minX > size + margin || box.maxY < -margin || box.minY > size + margin) continue;
+      const geom = feature.geom.map((line) => line.map((point) => {
+        const moved = point.clone();
+        moved.x = point.x * scale - left;
+        moved.y = point.y * scale - top;
+        return moved;
+      }));
+      kept.push({ ...feature, bbox: box, geom });
+    }
+    result.set(name, kept);
+  }
+  return result;
+}
+
+function osmLayer(osm) {
+  const layer = protomapsL.leafletLayer({
+    // Replaced right below
+    url: { getZxy: async () => undefined },
+    attribution: OSM_CREDIT, flavor: "light", lang: language,
+    minZoom: 0, maxZoom: DETAIL_ZOOM, maxDataZoom: osm.dataZoom,
+  });
+  for (const view of layer.views.values()) view.tileCache.source = osmSource(osm.tiles);
+  return layer;
+}
+
+// The detailed GSI map, only inside Japan. Goes on top of OpenStreetMap
+const JapanTiles = L.TileLayer.extend({
+  _isValidTile(coords) {
+    return L.TileLayer.prototype._isValidTile.call(this, coords)
+      && inJapan(this._tileCoordsToBounds(coords).getCenter());
+  },
+});
+
+// ----- Pins -----
+const OPEN_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg>';
+
+function linkButton(label, name, url) {
+  const link = document.createElement("a");
+  link.className = `button ${name}`;
+  link.href = url;
+  link.innerHTML = OPEN_ICON;
+  link.append(label);
+  return link;
+}
+
+// The model wrote the name and the note, so never treat them as HTML (use only textContent)
+function popup(place, number) {
+  const root = document.createElement("div");
+  root.className = "popup";
+  const title = document.createElement("b");
+  title.textContent = `${number}. ${place.name}`;
+  root.append(title);
+  if (place.note) {
+    const note = document.createElement("p");
+    note.textContent = place.note;
+    root.append(note);
+  }
+  const position = `${place.lat},${place.lng}`;
+  const links = document.createElement("div");
+  links.className = "links";
+  links.append(
+    linkButton(text.google, "google", `https://www.google.com/maps/search/?api=1&query=${position}`),
+    linkButton(text.apple, "apple", `https://maps.apple.com/?ll=${position}&q=${encodeURIComponent(place.name)}`),
+  );
+  root.append(links);
+  return root;
+}
+
+function pin(number) {
+  return L.divIcon({
+    className: "", html: `<div class="pin"><span>${number}</span></div>`,
+    iconSize: [30, 30], iconAnchor: [15, 36], popupAnchor: [0, -34],
+  });
+}
+
+// GSI maps and photos, for places in Japan and when there is no OpenStreetMap data
+function addGsiLayers(detailed) {
+  // Show the extra credit only while the standard map is at a small scale
+  const standard = tileLayers("std", "png");
+  const photo = tileLayers("seamlessphoto", "jpg");
+  let shoreline = false;
+  const updateCredit = () => {
+    const wanted = map.hasLayer(standard) && (map.getZoom() <= WORLD_ZOOM || !detailed);
+    if (wanted === shoreline) return;
+    shoreline = wanted;
+    map.attributionControl[wanted ? "addAttribution" : "removeAttribution"](SHORELINE);
+  };
+  map.on("zoomend baselayerchange", updateCredit);
+  standard.addTo(map);
+  L.control.layers({ [text.map]: standard, [text.photo]: photo }, {}, { collapsed: false }).addTo(map);
+  updateCredit();
+}
+
+// The part of OpenStreetMap that is in the result
+function addOsmLayers(osm, detailed) {
+  osmLayer(osm).addTo(map);
+  if (detailed) {
+    new JapanTiles(`${TILE_ORIGIN}/xyz/std/{z}/{x}/{y}.png`, {
+      attribution: `<a href="${CREDIT_URL}">${text.gsi}</a>`, minZoom: WORLD_ZOOM + 1, maxZoom: DETAIL_ZOOM,
+    }).addTo(map);
+  }
+  // Keep areas without data out of sight. The lowest zoom depends on the size of the view
+  const limit = () => map.setMinZoom(Math.min(osm.firstZoom, Math.max(osm.firstZoom - 3, map.getBoundsZoom(osm.bounds, true))));
+  limit();
+  map.on("resize", limit);
+  map.setMaxBounds(osm.bounds);
+}
+
+function osmNotice(osm, japanOnly) {
+  if (!osm?.tiles) {
+    const progress = Number.isFinite(osm?.progress) ? `${osm.progress}%` : "";
+    // The server sends progress for Japan only if it is set to OpenStreetMap
+    if (japanOnly) return osm ? text.preparingJapan(progress) : "";
+    return osm ? text.preparing(progress) : text.rough;
+  }
+  return osm.dataZoom < STREET_ZOOM ? text.noStreets : "";
+}
+
+function showResult(result) {
+  const { places, split, connect } = result?.structuredContent ?? {};
+  if (result?.isError || !Array.isArray(places) || places.length === 0) {
+    showMessage(split ? text.split : text.failed);
+    return;
+  }
+  messageElement.hidden = true;
+  mapElement.hidden = false;
+  map?.remove();
+
+  const osm = result._meta?.[OSM_META];
+  const hasOsm = Boolean(osm?.tiles);
+  // Whether to use the detailed GSI map
+  const detailed = places.some(inJapan) && !osm?.japan;
+  const maxZoom = hasOsm && !detailed ? osm.maxZoom : detailed ? DETAIL_ZOOM : STRETCH_ZOOM;
+  map = L.map(mapElement, { minZoom: 2, maxZoom, worldCopyJump: !hasOsm, maxBoundsViscosity: 1 });
+  map.attributionControl.setPrefix("Leaflet");
+  map.on("popupopen", ({ popup }) => {
+    popup.getElement().querySelector(".leaflet-popup-close-button")?.setAttribute("aria-label", text.close);
+    mapElement.classList.add("has-popup");
+  });
+  map.on("popupclose", () => mapElement.classList.remove("has-popup"));
+  mapElement.classList.remove("has-popup");
+
+  // Across the date line, keep all points near the first one
+  const points = places.map(({ lat, lng }) => [lat, lng - 360 * Math.round((lng - places[0].lng) / 360)]);
+  // The first zoom. Do not zoom in too far on a single place
+  const firstZoom = hasOsm ? osm.firstZoom : detailed ? 16 : 6;
+  map.fitBounds(points, { padding: [44, 44], maxZoom: firstZoom, animate: false });
+  if (hasOsm) addOsmLayers(osm, detailed);
+  else addGsiLayers(detailed);
+  L.control.scale({ position: "topleft", imperial: false }).addTo(map);
+
+  if (connect && points.length > 1) {
+    L.polyline(points, { color: "#c62828", weight: 4, opacity: 0.9, dashArray: "8 8" }).addTo(map);
+  }
+  places.forEach((place, index) => {
+    const marker = L.marker(points[index], { icon: pin(index + 1), title: place.name, alt: place.name }).addTo(map);
+    marker.bindPopup(() => popup(place, index + 1), { maxWidth: 260 });
+  });
+  const noticeText = osmNotice(osm, places.every(inJapan));
+  if (noticeText) {
+    const notice = L.control({ position: "bottomright" });
+    notice.onAdd = () => {
+      const element = L.DomUtil.create("div", "notice");
+      element.textContent = noticeText;
+      return element;
+    };
+    notice.addTo(map);
+  }
+  send({ method: "ui/notifications/size-changed", params: { height: HEIGHT } });
+}
+
+new ResizeObserver(() => map?.invalidateSize()).observe(mapElement);
+
+request("ui/initialize", {
+  protocolVersion: "2026-01-26",
+  appInfo: { name: "pinmap-mcp", version: "1" },
+  appCapabilities: { availableDisplayModes: ["inline"] },
+}).then(
+  (result) => {
+    // The result of the tool comes after this
+    if (typeof result?.hostContext?.locale === "string") setLanguage(result.hostContext.locale);
+    send({ method: "ui/notifications/initialized", params: {} });
+  },
+  () => showMessage(text.failed),
+);
+</script>
+</body>
+</html>

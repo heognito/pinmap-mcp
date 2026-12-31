@@ -1,0 +1,52 @@
+[project]
+name = "pinmap-mcp"
+version = "1.0.1"
+description = "MCP server that shows places on an interactive map (GSI and OpenStreetMap) inside the chat"
+readme = "README.md"
+requires-python = ">=3.13"
+# pinmap-mcp is MIT. The others are for the bundled JavaScript (THIRD_PARTY_NOTICES.md)
+license = "MIT AND BSD-2-Clause AND BSD-3-Clause AND ISC"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "src/pinmap_mcp/vendor/*/LICENSE*"]
+authors = [{ name = "heognito" }]
+keywords = ["mcp", "mcp-apps", "model-context-protocol", "map", "leaflet", "openstreetmap", "gsi", "japan"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
+    "Natural Language :: Japanese",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "mcp>=2.3,<3",
+]
+
+[project.scripts]
+pinmap-mcp = "pinmap_mcp.server:main"
+
+[build-system]
+# The lower bound is the version in nixpkgs (nixos-26.11)
+requires = ["uv_build>=0.13.4,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.12",
+]
+# For tests of the view (tests/test_view.py), which need Chromium
+browser = [
+    "playwright>=1.50",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

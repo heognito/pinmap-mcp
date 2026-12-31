@@ -1,0 +1,26 @@
+# Changelog
+
+[日本語](docs/ja/changelog.md)
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [CONTRIBUTING.md](CONTRIBUTING.md#versions) explains the version numbers.
+
+## 1.0.1 - 2026-12-31
+
+The first version.
+
+### Added
+
+- Tool `show_map`: shows 1 to 50 places as numbered pins, and can connect them in order with straight lines
+- Tool `check_map_fit`: tells whether places fit on one map, and how to split them if not
+- Maps of Japan from GSI, as a standard map or aerial photos
+- Maps of other countries from OpenStreetMap data, which the server downloads in the background. The zoom level can be chosen
+- Setting `japan_map` to draw Japan with OpenStreetMap too
+- Three levels of detail for the map data in a result: `performance`, `standard` and `quality`
+- The map page in English and Japanese, following the browser
+- Buttons to open a pin in Google Maps or Apple Maps
+- Errors that tell the model how to fix its mistake, such as swapped coordinates
+- `stdio` and `streamable-http` transports, and a configuration file
+- systemd units, either always running or started by a socket
+- Packages for Debian, Ubuntu and npm on amd64, arm64 and 32-bit ARM, with Python inside
+- Installation with uv, Nix (with a NixOS module) and a package for Arch Linux
+- Documents in English and Japanese, and a tool that generates the GitHub wiki from them

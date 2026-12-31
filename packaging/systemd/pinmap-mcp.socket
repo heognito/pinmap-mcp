@@ -1,0 +1,15 @@
+# Starts pinmap-mcp.service on the first connection.
+# With this unit, the address below is used, not host and port in config.toml.
+# To change it: systemctl edit pinmap-mcp.socket
+#   [Socket]
+#   ListenStream=
+#   ListenStream=127.0.0.1:9000
+
+[Unit]
+Description=Socket of the map MCP server
+
+[Socket]
+ListenStream=127.0.0.1:8000
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  if [ -n "$2" ]; then
+    # After an upgrade, restart only what is running
+    systemctl try-restart pinmap-mcp.service || true
+  fi
+fi
+if [ "$1" = configure ] && [ -z "$2" ]; then
+  cat <<'TEXT'
+Settings: /etc/pinmap-mcp/config.toml
+To run it as a service on http://127.0.0.1:8000/mcp, start one of these:
+  systemctl enable --now pinmap-mcp.service   # always running
+  systemctl enable --now pinmap-mcp.socket    # starts on the first connection
+The server downloads map data (0.6 GB by default). Clients that use stdio need no service.
+TEXT
+fi

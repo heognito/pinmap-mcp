@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts the server with the Python in this package. -I ignores other Python settings and packages of the user
+root=$(dirname -- "$(dirname -- "$(readlink -f -- "$0")")")
+exec "$root/python/bin/python3" -I -m pinmap_mcp.server "$@"

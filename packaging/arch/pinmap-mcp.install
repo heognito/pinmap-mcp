@@ -1,0 +1,14 @@
+post_install() {
+  cat <<'TEXT'
+==> Settings: /etc/pinmap-mcp/config.toml
+==> Start one of these. Both listen on http://127.0.0.1:8000/mcp
+      systemctl enable --now pinmap-mcp.service   # always running
+      systemctl enable --now pinmap-mcp.socket    # starts on the first connection
+==> The server downloads map data (0.6 GB by default) to /var/lib/pinmap-mcp.
+    Set osm_zoom to choose how much. Clients that use stdio need no service.
+TEXT
+}
+
+post_remove() {
+  echo '==> The map data stays in /var/lib/private/pinmap-mcp. Delete it if you no longer need it.'
+}

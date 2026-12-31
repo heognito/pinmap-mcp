@@ -1,0 +1,15 @@
+__pycache__/
+*.py[oc]
+build/
+dist/
+*.egg-info
+.venv
+.pytest_cache/
+.ruff_cache/
+result
+result-*
+
+# Files that makepkg creates
+/packaging/arch/*
+!/packaging/arch/PKGBUILD
+!/packaging/arch/*.install

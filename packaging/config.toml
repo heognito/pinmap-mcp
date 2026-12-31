@@ -1,0 +1,32 @@
+# pinmap-mcp configuration
+#
+# The first of these files is used, and command line options win over it:
+#   ~/.config/pinmap-mcp/config.toml   (Windows: %APPDATA%\pinmap-mcp\config.toml)
+#   /etc/pinmap-mcp/config.toml        (Windows: %PROGRAMDATA%\pinmap-mcp\config.toml)
+# Restart the server after a change. The lines below show the defaults.
+
+# ----- HTTP (only with --transport streamable-http) -----
+# There is no authentication. Read SECURITY.md before you change the host.
+#host = "127.0.0.1"
+#port = 8000
+
+# ----- Map of Japan -----
+# "gsi": the map of the Geospatial Information Authority of Japan, which the browser loads
+# "osm": OpenStreetMap, from the data below. Set osm_zoom to 14 to see all streets
+#japan_map = "gsi"
+
+# ----- OpenStreetMap data (places outside Japan, and Japan with japan_map = "osm") -----
+# Deepest zoom level to download, 0 to 15. 0 turns the data off.
+#   8: 0.6 GB (towns, main roads)   10: 4 GB   12: 18 GB   14: 70 GB (streets, buildings)
+#osm_zoom = 8
+
+# Where the data is kept.
+# Default: ~/.local/share/pinmap-mcp, or /var/lib/pinmap-mcp for the systemd service
+#osm_dir = "~/.local/share/pinmap-mcp"
+
+# "auto": download in the background when the server starts, "never": use only existing data
+#osm_download = "auto"
+
+# How much map data is put in one map: "performance" (0.35 MB), "standard" (0.7 MB), "quality" (3 MB).
+# "quality" needs a client that accepts large results.
+#osm_detail = "standard"
