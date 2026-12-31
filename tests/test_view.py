@@ -12,7 +12,7 @@ import re
 import pytest
 
 from pinmap_mcp.geo import in_japan
-from pinmap_mcp.server import OSM_META, TILE_ORIGIN, load_html
+from pinmap_mcp.server import LINK_ORIGINS, OSM_META, TILE_ORIGIN, load_html
 from pinmap_mcp.tiles import DETAILS, cut_out
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -43,7 +43,10 @@ window.start = (html, result, width) => {
     } else if (data.method === "ui/notifications/initialized") {
       post({ method: "ui/notifications/tool-input", params: { arguments: {} } });
       post({ method: "ui/notifications/tool-result", params: result });
-    } else if (data.id !== undefined) post({ id: data.id, result: {} });
+    } else if (data.method === "ui/open-link" && window.linkAnswer) {
+      post({ id: data.id, ...window.linkAnswer });
+    }
+    else if (data.id !== undefined) post({ id: data.id, result: {} });
   });
   document.body.append(frame);
 };
@@ -149,6 +152,32 @@ def test_links_are_opened_by_the_host(show):
         "https://maps.apple.com/?ll=35.681236,139.767125&q=%E6%9D%B1%E4%BA%AC%E9%A7%85",
         "https://maps.gsi.go.jp/development/ichiran.html",
     ]
+    sync_api.expect(view.frame.locator(".blocked")).to_have_count(0)
+
+
+def test_every_link_is_declared(show, cut):
+    """LibreChat refuses links to sites that are not in the CSP of the view."""
+    found = set()
+    for view in (show(TOKYO), show(PARIS, osm=cut(PARIS))):
+        view.frame.locator(".pin").click()
+        sync_api.expect(view.frame.locator(".popup")).to_be_visible()
+        found |= set(view.run("[...document.querySelectorAll('a[href^=https]')].map((a) => a.origin)"))
+    assert found == set(LINK_ORIGINS)
+
+
+@pytest.mark.parametrize(
+    "answer", [{"result": {"isError": True}}, {"error": {"code": -32000, "message": "no"}}]
+)
+def test_refused_links_are_explained(show, answer):
+    view = show(TOKYO)
+    view.page.evaluate("(answer) => { window.linkAnswer = answer; }", answer)
+    view.frame.locator(".pin").click()
+    for name in ("Google マップで開く", "Apple マップで開く"):
+        view.frame.get_by_text(name).click()
+        sync_api.expect(view.frame.locator(".blocked")).to_contain_text("リンクを開けませんでした")
+    view.page.evaluate("window.linkAnswer = null")
+    view.frame.get_by_text("Google マップで開く").click()
+    sync_api.expect(view.frame.locator(".blocked")).to_have_count(0)
 
 
 def test_text_from_the_model_is_not_html(show):

@@ -4,6 +4,13 @@
 
 書き方は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に従う。版の付け方は[開発に参加する](contributing.md#版の付け方)にある。
 
+## Unreleased
+
+### 修正
+
+- Google マップと Apple マップのボタンと、地図の出典のリンクが、LibreChat で反応しなかった。LibreChat は、宣言したサイトへのリンクしか開かないため。チャットに出ている地図は変わらない
+- クライアントがリンクを開かなかったとき、ピンの吹き出しで知らせる
+
 ## 1.1.0 - 2026-12-31
 
 ### 追加

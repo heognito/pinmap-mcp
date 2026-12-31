@@ -4,6 +4,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [CONTRIBUTING.md](CONTRIBUTING.md#versions) explains the version numbers.
 
+## Unreleased
+
+### Fixed
+
+- The buttons for Google Maps and Apple Maps, and the links to the sources of the maps, did nothing in LibreChat, because it opens only links to declared sites. Maps that are already in a chat do not change
+- If a client refuses to open a link, the pin now says so
+
 ## 1.1.0 - 2026-12-31
 
 ### Added

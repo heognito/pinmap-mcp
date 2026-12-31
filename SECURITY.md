@@ -22,7 +22,7 @@ Only the latest version receives fixes.
 | Risk | Protection |
 |---|---|
 | Text from the model runs as code | Names and notes are only treated as text. The tests of the view check this |
-| The view sends information out | The view can load only images from GSI. All connections from its code are forbidden |
+| The view sends information out | The view can load only images from GSI. The sites of its links (Google, Apple and the sources of the maps) are declared too, but only as frames, which the view does not use. All connections from its code are forbidden |
 | A malicious page uses the server on your computer (DNS rebinding) | While the server listens on `127.0.0.1`, it refuses requests with another `Host` header |
 | Changed files at a source | The JavaScript libraries are bundled, and no external code is loaded. `uv.lock` and `flake.lock` pin versions and hashes. Map data comes over HTTPS and is only drawn, never run |
 

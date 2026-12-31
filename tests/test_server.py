@@ -13,6 +13,7 @@ from mcp import Client
 
 from pinmap_mcp import server as server_module
 from pinmap_mcp.server import (
+    LINK_ORIGINS,
     MAX_PLACES,
     OSM_META,
     RESOURCE_URI,
@@ -74,7 +75,7 @@ def test_version_option(monkeypatch, capsys):
 def test_view_may_load_only_gsi_tiles():
     content = run(lambda client: client.read_resource(RESOURCE_URI)).contents[0]
     assert content.mime_type == "text/html;profile=mcp-app"
-    assert content.meta["ui"]["csp"] == {"resourceDomains": [TILE_ORIGIN]}
+    assert content.meta["ui"]["csp"] == {"resourceDomains": [TILE_ORIGIN], "frameDomains": LINK_ORIGINS}
     assert f'const TILE_ORIGIN = "{TILE_ORIGIN}"' in content.text
 
 
