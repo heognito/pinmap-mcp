@@ -17,7 +17,7 @@
 - Python 3.13 以上と [uv](https://docs.astral.sh/uv/)、または [Nix](https://nixos.org/)
 - [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)（拡張の名前は `io.modelcontextprotocol/ui`）に対応したクライアント。対応していないクライアントでは、地図は出ず、場所の一覧が文章で返る
 - 日本の地図: 地図を見る端末から、`https://cyberjapandata.gsi.go.jp` につながること
-- 海外の地図: サーバの空き容量。既定では 0.6 GB
+- 海外の地図: サーバの空き容量。既定では 0.6 GB。[表示した場所だけをダウンロードする](#表示した場所だけをダウンロードする)なら、もっと少ない
 
 ## インストール
 
@@ -43,9 +43,11 @@
 | `--host` | `host` | `127.0.0.1` | 待ち受けるアドレス（`streamable-http` のとき） |
 | `--port` | `port` | `8000` | 待ち受けるポート（`streamable-http` のとき） |
 | `--japan-map` | `japan_map` | `gsi` | [日本の地図](#日本の地図)。`gsi` か `osm` |
-| `--osm-zoom` | `osm_zoom` | `8` | 地図のデータの、いちばん深いズーム。0〜15。`0` で使わない |
+| `--osm-zoom` | `osm_zoom` | `8` | 地図のデータの、いちばん深いズーム。0〜15。`0` で使わない。`on-demand` での既定は `15` |
 | `--osm-dir` | `osm_dir` | [下の表](#データの置き場所) | 地図のデータの置き場所 |
-| `--osm-download` | `osm_download` | `auto` | `auto` は起動したときに裏でダウンロードする。`never` は今あるデータだけを使う。`only` はダウンロードだけをして終わる |
+| `--osm-download` | `osm_download` | `auto` | `auto` は起動したときに、世界全体を裏でダウンロードする。`on-demand` は[表示した場所だけをダウンロードする](#表示した場所だけをダウンロードする)。`never` は今あるデータだけを使う。`only` はダウンロードだけをして終わる |
+| `--osm-cache-days` | `osm_cache_days` | `30` | `on-demand` のとき、この日数使われなかった地図のタイルを消す |
+| `--osm-gc` | | | 使われていない地図のタイルを今すぐ消して終わる |
 | `--osm-detail` | `osm_detail` | `standard` | 1 つの地図に入れるデータの量 |
 | `--config` | | | このファイルだけを使う |
 | `--version` | | | 版を表示して終わる |
@@ -83,7 +85,7 @@ osm_detail = "standard"
 
 ## 海外の地図のデータ
 
-海外の地図と、`japan_map = "osm"` のときの日本の地図は、公開の地図サーバではなく、サーバの中に置いた [OpenStreetMap](https://www.openstreetmap.org/) のデータから描く。配布元は [Protomaps](https://docs.protomaps.com/basemaps/downloads) の毎日のビルドで、いつも世界全体をダウンロードする。
+海外の地図と、`japan_map = "osm"` のときの日本の地図は、公開の地図サーバではなく、サーバの中に置いた [OpenStreetMap](https://www.openstreetmap.org/) のデータから描く。配布元は [Protomaps](https://docs.protomaps.com/basemaps/downloads) の毎日のビルドで、世界全体か、[表示した場所だけ](#表示した場所だけをダウンロードする)をダウンロードする。
 
 ### ズーム
 
@@ -98,13 +100,33 @@ osm_detail = "standard"
 | `14` | 70 GB | すべての通りと建物 |
 | `15` | 140 GB | 14 と同じで、形がより正確 |
 
-大きさは 2026 年 12 月のもので、少しずつ増える。
+大きさは世界全体のもの。2026 年 12 月の値で、少しずつ増える。
 
 - ダウンロードは裏で進む。終わるまで海外は大まかな地図になり、進み具合が出る
 - 途中で止まっても、次に起動したときに続きから始める。配布元は 1 週間ほどで古いビルドを消すので、その後は最初からになる
 - ダウンロードの後に空き容量が 2 GB 残らないなら、始める前に止まる
 - `osm_zoom` を上げると、すべてをダウンロードし直し、終わったら古いデータを消す。下げても、今あるデータを使い続ける
 - 自動では新しくならない。新しくするには、サーバを止めて `osm-*.pmtiles` を消し、起動し直す
+
+### 表示した場所だけをダウンロードする
+
+`osm_download = "on-demand"` にすると、世界全体はダウンロードしない。地図を出すときに、ピンの周りのタイルだけを、ズーム 15 までダウンロードする。
+
+```toml
+osm_download = "on-demand"
+osm_cache_days = 30
+```
+
+- 結果には、[`osm_detail`](#細かさ) の上限に収まる範囲で、ピンの真下のすべてのズームを入れる。拡大や縮小に通信は要らない。国土地理院の地図はブラウザが読み込むので、日本でもこうするには `japan_map = "osm"` も要る
+- 初めての場所は、地図が出るまで数秒長くかかる。20 秒たったら、そこまでにそろった分で地図を出す。一度出した場所は、通信なしで出せる
+- タイルは、[データの置き場所](#データの置き場所)の `tiles` に残す。1 つの地域で数 MB
+- タイルは、使うたびに、そこから `osm_cache_days` 日残る。その間使われなかったものは、サーバの起動時と、その後 1 日に 1 回消す
+- 今すぐ消すには、`pinmap-mcp --osm-gc` を実行する。`--osm-cache-days 7` を足すと、7 日使われていないものをすべて消す。サーバと同じユーザーで実行する
+- 使い続けているタイルは新しくならない。新しくするには、`tiles` のフォルダを消す
+- `auto` でダウンロードしたデータは、使わず、消しもしない。空きを増やすには、`osm-*.pmtiles` を消す
+
+> [!NOTE]
+> どの地域を見ているかが、Protomaps に伝わる（[セキュリティ](security.md#プライバシー)）。Protomaps は、ファイルを地図サーバのように直接使うことを[勧めていない](https://docs.protomaps.com/basemaps/downloads)ので、個人で使うためのものと考える。大勢で使うなら、世界全体をダウンロードする。
 
 ### データの置き場所
 
@@ -188,7 +210,8 @@ Arch Linux では、中のライブラリは Python のマイナーの版に合�
 ```
 
 - データは、`nixos-rebuild` の後と OS の起動時に、`pinmap-mcp-download` が裏でダウンロードする。`socketActivation` でも同じ。進み具合は `journalctl -fu pinmap-mcp-download` で見る
-- `host` がその端末の中だけなら、サーバ自身はインターネットに接続できない
+- `osm.download = "on-demand"` で、[表示した場所だけをダウンロードする](#表示した場所だけをダウンロードする)。残す日数は `osm.cacheDays` で決める。このとき `pinmap-mcp-download` はない
+- `host` がその端末の中だけなら、サーバ自身はインターネットに接続できない。`on-demand` のときだけは接続できる
 
 ## クライアントの設定
 

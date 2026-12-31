@@ -14,6 +14,7 @@ KEYS = {
     "osm_zoom": int,
     "osm_dir": str,
     "osm_download": str,
+    "osm_cache_days": int,
     "osm_detail": str,
 }
 

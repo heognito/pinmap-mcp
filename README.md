@@ -41,7 +41,7 @@ You need a client that supports [MCP Apps](https://modelcontextprotocol.io/exten
 ```
 
 > [!IMPORTANT]
-> The first start downloads **0.6 GB** of OpenStreetMap data in the background. Until it ends, maps outside Japan are only rough. To see streets, choose a [deeper zoom level](docs/usage.md#data-for-places-outside-japan) (up to 70 GB or more). To download nothing, add `"--osm-zoom", "0"` to `args`.
+> The first start downloads **0.6 GB** of OpenStreetMap data in the background. Until it ends, maps outside Japan are only rough. To see streets, choose a [deeper zoom level](docs/usage.md#data-for-places-outside-japan) (up to 70 GB or more). To download [only the areas that are shown](docs/usage.md#download-only-what-is-shown), add `"--osm-download", "on-demand"` to `args`. To download nothing, add `"--osm-zoom", "0"`.
 
 To run it over HTTP:
 

@@ -42,7 +42,7 @@ The client enforces the restrictions on the view, based on `_meta.ui.csp` of MCP
 | Who | What they learn | When |
 |---|---|---|
 | GSI | The area of the map, your IP address, the kind of browser | When a map of Japan is shown, or any map without OpenStreetMap data. With `japan_map = "osm"`, only until the data is ready |
-| Protomaps | The IP address of the server and the chosen zoom level | When the map data is downloaded. They do not learn which places you look at |
+| Protomaps | The IP address of the server and the chosen zoom level | When the map data is downloaded. They do not learn which places you look at, except with `osm_download = "on-demand"`: then they learn the areas of new maps |
 | Google, Apple | The coordinates (Apple also the name) | When you press the button on a pin |
 | The client and the provider of the model | Names, coordinates and notes | When the tool is used. The provider decides what happens to them |
 

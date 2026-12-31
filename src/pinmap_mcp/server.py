@@ -5,6 +5,7 @@ The view (map.html) is shown inside the chat with MCP Apps.
 For Japan, the browser loads map images directly from GSI (Geospatial Information Authority of Japan).
 For other countries, the server cuts the area around the pins out of local OpenStreetMap data (store.py)
 and puts it in the result. With --japan-map osm, it does the same for Japan.
+With --osm-download on-demand, it downloads only the tiles of these areas (cache.py).
 """
 
 import argparse
@@ -26,6 +27,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from pinmap_mcp import config
+from pinmap_mcp.cache import TileCache
 from pinmap_mcp.geo import MAX_DISTANCE_KM, group_nearby, in_japan, unwrap
 from pinmap_mcp.pmtiles import FormatError
 from pinmap_mcp.store import MAX_ZOOM, DownloadError, Store, default_directory
@@ -55,6 +57,8 @@ MAX_NAME = 100
 MAX_NOTE = 300
 # About 0.6 GB. Shows the names of towns and the main roads
 DEFAULT_OSM_ZOOM = 8
+# How long tiles stay without being used, with --osm-download on-demand
+DEFAULT_CACHE_DAYS = 30
 
 
 class Place(BaseModel):
@@ -290,10 +294,9 @@ def main() -> None:
         "--osm-zoom",
         type=int,
         choices=range(MAX_ZOOM + 1),
-        default=DEFAULT_OSM_ZOOM,
         metavar=f"0-{MAX_ZOOM}",
         help="deepest zoom level to download: 8 is 0.6 GB, 10 is 4 GB, 12 is 18 GB, 14 is 70 GB. "
-        "0 turns the data off (default: %(default)s)",
+        f"0 turns the data off (default: {DEFAULT_OSM_ZOOM}, or {MAX_ZOOM} with --osm-download on-demand)",
     )
     osm.add_argument(
         "--osm-dir",
@@ -303,10 +306,24 @@ def main() -> None:
     )
     osm.add_argument(
         "--osm-download",
-        choices=["auto", "never", "only"],
+        choices=["auto", "on-demand", "never", "only"],
         default="auto",
-        help="auto: download in the background when the server starts. never: use only existing data. "
-        "only: download and exit, without a server (default: %(default)s)",
+        help="auto: download the whole world in the background when the server starts. "
+        "on-demand: download only the maps that are shown, and keep them for --osm-cache-days. "
+        "never: use only existing data. only: download and exit, without a server (default: %(default)s)",
+    )
+    osm.add_argument(
+        "--osm-cache-days",
+        type=positive,
+        default=DEFAULT_CACHE_DAYS,
+        metavar="DAYS",
+        help="with --osm-download on-demand, delete map tiles that were not used for this many days. "
+        "Every use starts the time again (default: %(default)s)",
+    )
+    osm.add_argument(
+        "--osm-gc",
+        action="store_true",
+        help="delete the unused map tiles now and exit. With on-demand, the server also does this every day",
     )
     osm.add_argument(
         "--osm-detail",
@@ -322,7 +339,15 @@ def main() -> None:
         except config.ConfigError as error:
             parser.error(str(error))
 
-    store = Store(args.osm_dir) if args.osm_zoom else None
+    on_demand = args.osm_download == "on-demand"
+    if args.osm_zoom is None:
+        args.osm_zoom = MAX_ZOOM if on_demand else DEFAULT_OSM_ZOOM
+    cache = TileCache(args.osm_dir / "tiles", args.osm_zoom, args.osm_cache_days)
+    if args.osm_gc:
+        count, size = cache.collect_garbage()
+        print(f"Deleted {count} unused map tiles ({size / 10**6:.1f} MB)")
+        return
+    store = Store(args.osm_dir, cache if on_demand else None) if args.osm_zoom else None
     if store is None and args.japan_map == "osm":
         parser.error("--japan-map osm needs --osm-zoom 1 or more")
     if args.osm_download == "only":
@@ -335,12 +360,21 @@ def main() -> None:
     if store and args.osm_download == "auto":
         # It stops with the server. The next start continues the download
         threading.Thread(target=download, args=(store, args.osm_zoom), daemon=True).start()
+    if store and on_demand:
+        threading.Thread(target=cache.collect_garbage_daily, daemon=True).start()
     if args.transport == "stdio":
         server.run("stdio")
     elif listener := systemd_socket():
         run_on_socket(server, listener)
     else:
         server.run("streamable-http", host=args.host, port=args.port)
+
+
+def positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
 
 
 def systemd_socket() -> socket.socket | None:

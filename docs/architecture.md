@@ -37,6 +37,8 @@ model ──(names, coordinates)──▶ pinmap-mcp ◀──────(area 
 
 **The data is a map of the whole world up to one zoom level.** In the file of Protomaps, tiles are sorted by zoom. Everything up to a zoom is one continuous range, so a single request that can be continued is enough, without other tools.
 
+**Single tiles are only an option.** `osm_download = "on-demand"` saves disk space, but Protomaps then learns which areas are shown, and does not want its files to be used as a map server. So the default stays the whole world, and every tile is kept to be requested only once.
+
 **The OpenStreetMap map is drawn on a canvas.** MapLibre needs a worker from `blob:`, which some clients forbid (such as LibreChat v0.8.9). protomaps-leaflet needs no worker.
 
 **Japan uses the map of GSI by default.** It is more detailed there, and it needs no download. GSI does not allow saving tiles without an application in some cases, so the browser loads them directly. `japan_map = "osm"` draws Japan like other countries: `osm_map` in `server.py` then also cuts out places in Japan, and `japan` in the result tells the view to leave GSI out.
@@ -49,6 +51,7 @@ model ──(names, coordinates)──▶ pinmap-mcp ◀──────(area 
 | `src/pinmap_mcp/config.py` | Configuration file |
 | `src/pinmap_mcp/geo.py` | Distances, groups of places, whether a place is in Japan |
 | `src/pinmap_mcp/store.py` | Directory with the map data, and the download |
+| `src/pinmap_mcp/cache.py` | Downloads single tiles on demand, and deletes unused ones |
 | `src/pinmap_mcp/pmtiles.py` | Reads and writes PMTiles |
 | `src/pinmap_mcp/tiles.py` | Cuts out the map around the pins |
 | `src/pinmap_mcp/map.html` | View: messages with the client, map, pins |
@@ -77,6 +80,16 @@ model ──(names, coordinates)──▶ pinmap-mcp ◀──────(area 
 
 When the connection breaks, the size of `download.part` tells where to continue. A file lock keeps other processes from downloading at the same time. The server looks for the file on every call, so it finds new data without a restart.
 
+### Download on demand
+
+With `osm_download = "on-demand"`, `TileCache` in `cache.py` takes the place of `Archive`:
+
+1. `cut_out` passes its list of tiles to `available`, which downloads missing ones in groups of 8. It stops when the map is full, so tiles that do not fit are mostly not downloaded.
+2. The position of a tile comes from the directories of the newest build, which stay in memory. When the build is gone, the server looks for the newest one again.
+3. Each tile is saved without changes as `tiles/<z>/<x>/<y>.mvt.gz`, first under another name, so that other processes never see half a tile. An empty tile means that the source has none.
+4. The modification time of the file is the last use. `available` sets it for every map, also when `_packed` has the tile in memory.
+5. `collect_garbage` deletes files that are older than `osm_cache_days`. A thread runs it at the start and then once a day.
+
 ### Cutting out the map
 
 `cut_out` in `tiles.py` adds tiles in this order until the limit of `osm_detail` is reached:
@@ -85,6 +98,8 @@ When the connection breaks, the size of `download.part` tells where to continue.
 2. Tiles for the first look.
 3. Tiles right under each pin, up to the deepest zoom.
 4. Their neighbors.
+
+On demand, step 3 comes before step 2 and includes every zoom, so that users can zoom in on a pin without a network.
 
 Before that, each tile gets smaller:
 

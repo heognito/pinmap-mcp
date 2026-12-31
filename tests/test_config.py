@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from pinmap_mcp import config
@@ -52,6 +54,7 @@ def test_first_file_is_used_and_options_win(start, tmp_path):
         ("port = '80'", "port must be a number"),
         ("osm_zoom = true", "osm_zoom must be a number"),
         ("osm_zoom = 99", "--osm-zoom"),
+        ("osm_cache_days = 0", "must be 1 or more"),
         ("osm_detail = 'best'", "--osm-detail"),
         ("japan_map = 'google'", "--japan-map"),
         ("japan_map = 'osm'\nosm_zoom = 0", "--japan-map osm needs --osm-zoom"),
@@ -71,6 +74,25 @@ def test_map_of_japan(start, tmp_path):
     (tmp_path / "user.toml").write_text('japan_map = "osm"')
     assert start()["japan"] is True
     assert start("--japan-map", "gsi")["japan"] is False
+
+
+def test_on_demand(start, tmp_path):
+    (tmp_path / "user.toml").write_text(f'osm_dir = "{tmp_path}"\nosm_download = "on-demand"')
+    cache = start()["store"].archive()
+    assert (cache.directory, cache.max_zoom, cache.days) == (tmp_path / "tiles", 15, 30)
+    cache = start("--osm-zoom", "12", "--osm-cache-days", "7")["store"].archive()
+    assert (cache.max_zoom, cache.days) == (12, 7)
+    assert start("--osm-download", "never")["store"].archive() is None
+
+
+def test_garbage_collection_command(start, tmp_path, capsys):
+    tile = tmp_path / "tiles" / "1" / "0" / "0.mvt.gz"
+    tile.parent.mkdir(parents=True)
+    tile.write_bytes(b"x")
+    os.utime(tile, (0, 0))
+    assert start("--osm-gc", "--osm-dir", str(tmp_path)) == {}  # No server
+    assert "Deleted 1 unused map tiles" in capsys.readouterr().out
+    assert not tile.exists()
 
 
 def test_missing_file(start, tmp_path, capsys):

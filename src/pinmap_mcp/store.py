@@ -8,6 +8,7 @@ Files in the directory:
   osm-<date of the build>-z<zoom>.pmtiles  data that is ready to use
   download.part, download.json             unfinished download, continued on the next start
   download.lock                            keeps two processes from downloading at the same time
+  tiles/                                   single tiles, only with --osm-download on-demand (cache.py)
 """
 
 import http.client
@@ -24,6 +25,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pinmap_mcp.pmtiles import (
     FIRST_READ,
@@ -35,6 +37,9 @@ from pinmap_mcp.pmtiles import (
     pack_directory,
     parse_directory,
 )
+
+if TYPE_CHECKING:
+    from pinmap_mcp.cache import TileCache
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +80,10 @@ def default_directory() -> Path:
 
 
 class Store:
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, cache: "TileCache | None" = None) -> None:
+        """With a cache, tiles come only from there, and nothing here is downloaded."""
         self.directory = directory
+        self._cache = cache
         self._archive: Archive | None = None
 
     @property
@@ -98,8 +105,10 @@ class Store:
                     found.append((int(match[2]), match[1], path))
         return sorted(found, reverse=True)
 
-    def archive(self) -> Archive | None:
+    def archive(self) -> "Archive | TileCache | None":
         """The data to use now. Also finds data that another process has finished downloading."""
+        if self._cache:
+            return self._cache
         for _, _, path in self._installed():
             if self._archive is None or self._archive.path != path:
                 try:
@@ -195,20 +204,8 @@ class Store:
 
     def _start(self, zoom: int) -> dict:
         """Choose the newest build and write new directories at the start of download.part."""
-        with _open(BUILDS_URL) as response:
-            builds = json.load(response)
-        builds = [
-            build
-            for build in builds
-            if str(build.get("version", "")).startswith(SCHEMA)
-            and re.fullmatch(r"\d{8}\.pmtiles", build.get("key", ""))
-        ]
-        if not builds:
-            raise DownloadError("No usable build of the OpenStreetMap data was found.")
-        key = max(build["key"] for build in builds)
-        url = BUILD_URL + key
-
-        start, etag = _read(url, 0, FIRST_READ)
+        key, url = newest_build()
+        start, etag = read_range(url, 0, FIRST_READ)
         header = Header.parse(start)
         if header.max_zoom < zoom:
             raise DownloadError(f"The data has zoom levels up to {header.max_zoom}, not {zoom}.")
@@ -220,7 +217,7 @@ class Store:
 
         # The needed directories are at the start, without gaps
         logger.info("Reading the index of %s", key)
-        leaves, _ = _read(url, header.leaves_offset, root[-1].offset + root[-1].length, etag)
+        leaves, _ = read_range(url, header.leaves_offset, root[-1].offset + root[-1].length, etag)
         length = 0
         last = b""
         for entry in root:
@@ -240,7 +237,7 @@ class Store:
         leaves = leaves[: root[-1].offset] + last
         root[-1] = Entry(root[-1].tile_id, root[-1].offset, len(last), 0)
 
-        metadata, _ = _read(url, header.metadata_offset, header.metadata_length, etag)
+        metadata, _ = read_range(url, header.metadata_offset, header.metadata_length, etag)
         packed = pack_directory(root)
         offsets = [header.root_offset, header.root_offset + len(packed)]
         offsets += [offsets[-1] + len(metadata)]
@@ -327,14 +324,35 @@ def _gb(size: int) -> str:
     return f"{size / 10**9:.1f} GB"
 
 
-def _open(url: str, start: int = 0, length: int | None = None, etag: str | None = None):
+def newest_build(timeout: float = TIMEOUT) -> tuple[str, str]:
+    """Name and URL of the newest build that the view can draw."""
+    with _open(BUILDS_URL, timeout=timeout) as response:
+        builds = json.load(response)
+    keys = [
+        build["key"]
+        for build in builds
+        if str(build.get("version", "")).startswith(SCHEMA)
+        and re.fullmatch(r"\d{8}\.pmtiles", build.get("key", ""))
+    ]
+    if not keys:
+        raise DownloadError("No usable build of the OpenStreetMap data was found.")
+    return max(keys), BUILD_URL + max(keys)
+
+
+def _open(
+    url: str,
+    start: int = 0,
+    length: int | None = None,
+    etag: str | None = None,
+    timeout: float = TIMEOUT,
+):
     headers = {"User-Agent": USER_AGENT}
     if length is not None:
         headers["Range"] = f"bytes={start}-{start + length - 1}"
     if etag:
         headers["If-Match"] = etag
     try:
-        response = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT)
+        response = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
     except urllib.error.HTTPError as error:
         # The source deletes builds after about a week
         if error.code in (404, 412, 416):
@@ -350,8 +368,10 @@ def _open(url: str, start: int = 0, length: int | None = None, etag: str | None 
     return response
 
 
-def _read(url: str, start: int, length: int, etag: str | None = None) -> tuple[bytes, str]:
-    with _open(url, start, length, etag) as response:
+def read_range(
+    url: str, start: int, length: int, etag: str | None = None, timeout: float = TIMEOUT
+) -> tuple[bytes, str]:
+    with _open(url, start, length, etag, timeout) as response:
         data = response.read()
         if len(data) != length:
             raise OSError("the connection was closed")

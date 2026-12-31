@@ -17,7 +17,7 @@
 - Python 3.13 or later with [uv](https://docs.astral.sh/uv/), or [Nix](https://nixos.org/)
 - A client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) (the extension is called `io.modelcontextprotocol/ui`). Other clients show a list of places as text instead of a map
 - For maps of Japan, the device that shows the map must reach `https://cyberjapandata.gsi.go.jp`
-- For maps of other countries, disk space on the server: 0.6 GB by default
+- For maps of other countries, disk space on the server: 0.6 GB by default, or much less with [on-demand downloads](#download-only-what-is-shown)
 
 ## Install
 
@@ -43,9 +43,11 @@ To pin a version, add `@<tag or commit>` to the URL (with Nix, `?rev=<commit>`).
 | `--host` | `host` | `127.0.0.1` | Address to listen on, for `streamable-http` |
 | `--port` | `port` | `8000` | Port to listen on, for `streamable-http` |
 | `--japan-map` | `japan_map` | `gsi` | [Map of Japan](#map-of-japan): `gsi` or `osm` |
-| `--osm-zoom` | `osm_zoom` | `8` | Deepest zoom level of the map data, 0 to 15. `0` turns it off |
+| `--osm-zoom` | `osm_zoom` | `8` | Deepest zoom level of the map data, 0 to 15. `0` turns it off. With `on-demand`, the default is `15` |
 | `--osm-dir` | `osm_dir` | [see below](#where-the-data-is-kept) | Where the map data is kept |
-| `--osm-download` | `osm_download` | `auto` | `auto`: download in the background when the server starts. `never`: use only existing data. `only`: download and exit |
+| `--osm-download` | `osm_download` | `auto` | `auto`: download the whole world in the background when the server starts. `on-demand`: [download only what is shown](#download-only-what-is-shown). `never`: use only existing data. `only`: download and exit |
+| `--osm-cache-days` | `osm_cache_days` | `30` | With `on-demand`, delete map tiles that were not used for this many days |
+| `--osm-gc` | | | Delete the unused map tiles now and exit |
 | `--osm-detail` | `osm_detail` | `standard` | How much map data goes into one map |
 | `--config` | | | Use this file and no other |
 | `--version` | | | Show the version and exit |
@@ -83,7 +85,7 @@ With `osm`, set `osm_zoom` to 14 to see all streets. The default 8 shows only to
 
 ## Data for places outside Japan
 
-Maps outside Japan, and maps of Japan with `japan_map = "osm"`, are drawn from [OpenStreetMap](https://www.openstreetmap.org/) data on the disk of the server, not from public map servers. The source is the daily build of [Protomaps](https://docs.protomaps.com/basemaps/downloads), always for the whole world.
+Maps outside Japan, and maps of Japan with `japan_map = "osm"`, are drawn from [OpenStreetMap](https://www.openstreetmap.org/) data on the disk of the server, not from public map servers. The source is the daily build of [Protomaps](https://docs.protomaps.com/basemaps/downloads), for the whole world, or [only for the areas that are shown](#download-only-what-is-shown).
 
 ### Zoom level
 
@@ -98,13 +100,33 @@ Maps outside Japan, and maps of Japan with `japan_map = "osm"`, are drawn from [
 | `14` | 70 GB | All streets, with buildings |
 | `15` | 140 GB | The same with more accurate shapes |
 
-The sizes are from a build in December 2026 and grow slowly.
+The sizes are for the whole world. They are from a build in December 2026 and grow slowly.
 
 - The download runs in the background. Until it ends, maps outside Japan are rough and show the progress
 - An interrupted download continues on the next start. The source keeps a build for about a week, and after that the download starts over
 - It stops before it starts if less than 2 GB would stay free
 - A higher `osm_zoom` downloads everything again, and the old data is deleted when the new data is ready. A lower one keeps the existing data
 - There are no automatic updates. To get newer data, stop the server, delete the `osm-*.pmtiles` file and start it again
+
+### Download only what is shown
+
+With `osm_download = "on-demand"`, the server does not download the whole world. When a map is shown, it downloads only the tiles around the pins, up to zoom 15.
+
+```toml
+osm_download = "on-demand"
+osm_cache_days = 30
+```
+
+- The result contains every zoom level under the pins, as far as [`osm_detail`](#detail) allows, so zooming needs no network. For Japan, this also needs `japan_map = "osm"`, because the browser loads the GSI map
+- The first map of an area takes a few seconds longer. After 20 seconds, the server shows what it has. After that, the area works without a network
+- The tiles are kept in `tiles` in the [data directory](#where-the-data-is-kept). One area needs a few MB
+- Every use of a tile keeps it for another `osm_cache_days` days. Tiles that were not used for that long are deleted when the server starts, and then once a day
+- To delete them right away, run `pinmap-mcp --osm-gc`. Add `--osm-cache-days 7` to delete everything that was not used for 7 days. Run it as the user of the server
+- Tiles in use are never updated. To get newer data, delete the `tiles` directory
+- Data that was downloaded with `auto` is not used, and not deleted. Delete the `osm-*.pmtiles` file to free the space
+
+> [!NOTE]
+> Protomaps learns which areas you look at ([SECURITY.md](../SECURITY.md#privacy)). It also [discourages](https://docs.protomaps.com/basemaps/downloads) using its files directly as a map server, so this is meant for personal use. For many users, download the whole world.
 
 ### Where the data is kept
 
@@ -188,7 +210,8 @@ The units in [packaging/systemd](../packaging/systemd) also work elsewhere. Copy
 ```
 
 - `pinmap-mcp-download` downloads the data in the background after `nixos-rebuild` and after boot, also with `socketActivation`. See the progress with `journalctl -fu pinmap-mcp-download`
-- The server itself has no internet access while `host` is the local computer
+- `osm.download = "on-demand"` [downloads only what is shown](#download-only-what-is-shown), and `osm.cacheDays` sets how long it is kept. There is no `pinmap-mcp-download` then
+- The server itself has no internet access while `host` is the local computer, except with `on-demand`
 
 ## Client setup
 
