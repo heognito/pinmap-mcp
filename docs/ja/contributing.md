@@ -56,7 +56,7 @@ uv run --group browser pytest
 
 ## プルリクエスト
 
-[テンプレート](../../.github/PULL_REQUEST_TEMPLATE.md)に沿って書く。使う人に見える変更なら、[変更履歴](changelog.md)の「未リリース」と、その英語版にも書く。この節がなければ、いちばん上に作る。
+[テンプレート](../../.github/PULL_REQUEST_TEMPLATE.md)に沿って書く。使う人に見える変更なら、[変更履歴](changelog.md)の「Unreleased」と、その英語版にも書く。この節がなければ、いちばん上に作る。
 
 ## 書き方の決まり
 
@@ -88,7 +88,7 @@ uv run --group browser pytest
 
 1. `update/release_<版>` のブランチを切る（例: `update/release_1_1_0`）。
 2. `uv version <版>` で、`pyproject.toml` と `uv.lock` の版を変える。`packaging/arch/PKGBUILD` の `pkgver` も同じ版にし、`pkgrel=1` にする。
-3. `CHANGELOG.md` の「Unreleased」と、日本語版の「未リリース」を、版と日付に変える（例: `1.1.0 - 2027-01-31`）。
+3. `CHANGELOG.md` と日本語版の「Unreleased」を、版と日付に変える（例: `1.1.0 - 2027-01-31`）。
 4. [確かめること](#変えたら確かめる)をすべて行い、`uv build` も動かす。
 5. プルリクエストで `main` にマージし、手元の `main` を pull する。
 6. タグを付けずにビルドだけを試すなら、「Actions」タブの「Release」で「Run workflow」を選ぶ。

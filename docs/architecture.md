@@ -19,7 +19,7 @@ model ──(names, coordinates)──▶ pinmap-mcp ◀──────(area 
 ```
 
 1. The client calls `show_map`. The tool has the URI of the view in `_meta.ui.resourceUri`.
-2. The server checks the coordinates and returns them in `structuredContent`. If a place is outside Japan, it adds the map around the pins to `_meta`.
+2. The server checks the coordinates and returns them in `structuredContent`. If a place is outside Japan, or with `japan_map = "osm"`, it adds the map around the pins to `_meta`.
 3. The client reads `ui://pinmap-mcp/map.html` and shows it in an isolated frame (iframe).
 4. The view talks to the client as defined by [MCP Apps](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx), receives the result, and draws the map.
 
@@ -27,7 +27,7 @@ model ──(names, coordinates)──▶ pinmap-mcp ◀──────(area 
 
 **Let the model write as little as possible.** Models that wrote whole map pages sometimes invented URLs of map servers that do not exist. URLs and code are fixed here, and the model passes only what changes.
 
-**The view is one HTML page.** The libraries are inside it. A changed file on a CDN cannot affect it, and only one site must be allowed.
+**The view is one HTML page.** The libraries are inside it. A changed file on a CDN cannot affect it, and the client must allow loading from only one site.
 
 **The map outside Japan is part of the result.** The view could also ask the server for tiles while the user moves the map, but clients differ in what they allow: LibreChat asks the user before every tool call from a view, limits the number of requests, and has no requests at all in read-only views. Data in the result works everywhere, and old conversations keep their maps. The price is that the map covers only the surroundings of the pins.
 
@@ -121,7 +121,7 @@ The view does not use an SDK. It implements only what it needs.
 | Client → view | `ui/notifications/tool-cancelled` | Tell the user that it was cancelled |
 | Client → view | `ui/resource-teardown`, `ping` | Answer with an empty result |
 | View → client | `ui/notifications/size-changed` | Ask for the needed height |
-| View → client | `ui/open-link` | Ask to open a link, which the frame cannot do itself |
+| View → client | `ui/open-link` | Ask to open a link, which the frame cannot do itself. If the client refuses, the popup says so |
 
 ### Layers
 

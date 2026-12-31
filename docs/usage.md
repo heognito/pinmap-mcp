@@ -298,7 +298,7 @@ The result has three parts:
 
 - `content`: a list of the places that are shown, as text for the model
 - `structuredContent`: the checked `places` and `connect`, for the view
-- `_meta["pinmap-mcp/osm"]`: the map around the pins if a place is outside Japan, for the view. Clients do not give `_meta` to the model
+- `_meta["pinmap-mcp/osm"]`: the map around the pins if a place is outside Japan, or with `japan_map = "osm"`, for the view. Clients do not give `_meta` to the model
 
 All places must be **within 150 km of each other**. If not, no map is shown, and the error lists the groups. The model then calls the tool once for each group, which gives separate maps.
 
@@ -338,5 +338,5 @@ To show places on a map, first get the coordinates from <your place search tool>
 | Place | Map | Deepest zoom |
 |---|---|---|
 | Japan (`gsi`) | GSI standard map or aerial photos | 18 (buildings) |
-| Other countries, with data | OpenStreetMap, only around the pins | Up to 4 levels deeper than the data, at most 18 |
+| Other countries, and Japan (`osm`), with data | OpenStreetMap, only around the pins | Up to 4 levels deeper than the data, at most 18 |
 | Other countries, without data | Rough GSI map | 10 (shapes of regions) |
