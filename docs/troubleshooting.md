@@ -33,6 +33,14 @@ You can always open Google Maps or Apple Maps from the pin.
 
 This is intended. The result contains only the surroundings of the pins.
 
+## The buttons on a pin do nothing
+
+The client opens the links, not the map itself.
+
+- Versions before 1.1.1 did not declare the links, so LibreChat refused them. Update, restart the server and ask for the map again. Maps that are already in the chat keep the old declaration
+- The browser may block the new tab. Allow pop-ups for the site of the client
+- Press and hold the button, or right-click it, to copy the link
+
 ## The download does not finish
 
 Messages are in the log of the server (stderr, or `journalctl -u pinmap-mcp`. On NixOS, `journalctl -u pinmap-mcp-download`).

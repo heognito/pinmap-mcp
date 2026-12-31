@@ -92,6 +92,7 @@ const TEXTS = {
     split: "These places are far apart, so they are shown on separate maps",
     google: "Open in Google Maps",
     apple: "Open in Apple Maps",
+    blocked: "This app did not open the link. Press and hold the button (or right-click it) to copy the link",
     close: "Close",
     map: "Map",
     photo: "Photo",
@@ -108,6 +109,7 @@ const TEXTS = {
     split: "離れた場所があるため、地図を分けて表示します",
     google: "Google マップで開く",
     apple: "Apple マップで開く",
+    blocked: "このアプリではリンクを開けませんでした。ボタンを長押し（右クリック）して、リンクをコピーしてください",
     close: "閉じる",
     map: "地図",
     photo: "写真",
@@ -165,16 +167,29 @@ window.addEventListener("message", ({ source, data }) => {
   }
 });
 
-// This frame cannot open links by itself, so ask the host
-function openLink(url) {
-  request("ui/open-link", { url }).catch(() => {});
+// This frame cannot open links by itself, so ask the host. The host opens only sites in LINK_ORIGINS in server.py
+async function openLink(link) {
+  const popup = link.closest(".popup");
+  popup?.querySelector(".blocked")?.remove();
+  try {
+    const result = await request("ui/open-link", { url: link.href });
+    if (!result?.isError) return;
+  } catch {
+    // Refused, like isError
+  }
+  if (!popup || popup.querySelector(".blocked")) return;
+  const message = document.createElement("p");
+  message.className = "blocked";
+  message.setAttribute("role", "alert");
+  message.textContent = text.blocked;
+  popup.append(message);
 }
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a[href^='https://']");
   if (!link) return;
   event.preventDefault();
-  openLink(link.href);
+  openLink(link);
 });
 
 // ----- View -----

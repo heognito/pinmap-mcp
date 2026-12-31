@@ -145,7 +145,7 @@ Buttons in the popup, its close button and the zoom buttons are at least 44 px. 
 
 [SECURITY.md](../SECURITY.md) lists what is protected and what is not. The code does it like this:
 
-- `_meta.ui.csp` allows only GSI. There are no `connectDomains`, so code in the view cannot connect to anything
+- `_meta.ui.csp` allows loading only from GSI. The sites of the links are in `frameDomains`, because LibreChat opens only links to declared sites. This field allows the least: it does not let the site run scripts in the view. There are no `connectDomains`, so code in the view cannot connect to anything
 - Names and notes from the model go into the page with `textContent`, never as HTML
 - The view builds the URLs of links from checked numbers. It does not accept URLs from the model
 - The view ignores messages that do not come from the client (the parent frame)

@@ -38,6 +38,14 @@ logger = logging.getLogger(__name__)
 RESOURCE_URI = "ui://pinmap-mcp/map.html"
 # The only external site that the view may load from. Keep it equal to TILE_ORIGIN in map.html
 TILE_ORIGIN = "https://cyberjapandata.gsi.go.jp"
+# Sites that the links in map.html lead to. LibreChat opens only links to declared sites
+LINK_ORIGINS = [
+    "https://www.google.com",
+    "https://maps.apple.com",
+    "https://maps.gsi.go.jp",
+    "https://www.openstreetmap.org",
+    "https://protomaps.com",
+]
 
 # Where the OpenStreetMap map goes in _meta, which reaches the view but not the model.
 # Keep it equal to OSM_META in map.html
@@ -171,7 +179,9 @@ def create_server(
         load_html(),
         name="map",
         title="Map",
-        csp=ResourceCsp(resource_domains=[TILE_ORIGIN]),
+        # There is no field for links. frame_domains allows the least: the view has no frames, while
+        # resource_domains would allow scripts from these sites, and connect_domains requests to them
+        csp=ResourceCsp(resource_domains=[TILE_ORIGIN], frame_domains=LINK_ORIGINS),
         prefers_border=False,
     )
 
