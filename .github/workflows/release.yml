@@ -78,6 +78,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.14.0
+      # PyPI shows the README on its own page, where relative links do not work
+      - run: python3 tools/pypi_readme.py "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
       - run: uv build --wheel
       - run: uvx --from dist/*.whl pinmap-mcp --version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -85,6 +87,8 @@ jobs:
           name: wheel
           path: dist/*.whl
           if-no-files-found: error
+      # After the upload, so that this tool cannot change the wheel
+      - run: uvx twine check --strict dist/*.whl
 
   release:
     name: Create the draft of the release

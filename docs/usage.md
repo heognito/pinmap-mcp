@@ -23,8 +23,8 @@
 
 | Method | Command |
 |---|---|
-| Try it without installing | `uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp` |
-| Install the command | `uv tool install git+https://github.com/heognito/pinmap-mcp` |
+| Try it without installing | `uvx pinmap-mcp` |
+| Install the command | `uv tool install pinmap-mcp` |
 | Run it from a clone | `uv run pinmap-mcp` |
 | Nix | `nix run git+https://github.com/heognito/pinmap-mcp` |
 | Debian, Ubuntu | Download the `.deb` from the [releases](../../../releases/latest), then `sudo apt install ./<file>.deb` |
@@ -33,7 +33,7 @@
 
 The `.deb` and npm packages contain Python. They are for amd64, arm64 and 32-bit ARM (ARMv7), and need glibc 2.34 or later (2.36 on 32-bit ARM), such as Debian 12 or Ubuntu 24.04. They do not work on Alpine Linux.
 
-To pin a version, add `@<tag or commit>` to the URL (with Nix, `?rev=<commit>`).
+`uvx` keeps the version that it downloaded first. To update, run `uvx pinmap-mcp@latest` once. To pin a version, use `pinmap-mcp@<version>` (with Nix, add `?rev=<commit>` to the URL). For code that is not released yet, use `uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp`.
 
 ## Settings
 
@@ -224,7 +224,7 @@ For clients that have `mcpServers` in their settings file:
   "mcpServers": {
     "map": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/heognito/pinmap-mcp", "pinmap-mcp"]
+      "args": ["pinmap-mcp"]
     }
   }
 }

@@ -34,7 +34,7 @@ You need a client that supports [MCP Apps](https://modelcontextprotocol.io/exten
   "mcpServers": {
     "map": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/heognito/pinmap-mcp", "pinmap-mcp"]
+      "args": ["pinmap-mcp"]
     }
   }
 }
@@ -46,7 +46,7 @@ You need a client that supports [MCP Apps](https://modelcontextprotocol.io/exten
 To run it over HTTP:
 
 ```sh
-uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp --transport streamable-http --port 8000
+uvx pinmap-mcp --transport streamable-http --port 8000
 # Connect to http://127.0.0.1:8000/mcp
 ```
 

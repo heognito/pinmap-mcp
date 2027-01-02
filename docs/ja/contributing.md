@@ -94,7 +94,10 @@ uv run --group browser pytest
 6. タグを付けずにビルドだけを試すなら、「Actions」タブの「Release」で「Run workflow」を選ぶ。
 7. `git tag -a v<版> -m "v<版>"` でタグを付け、タグを push する。[release.yml](../../.github/workflows/release.yml) が、すべてのテストとパッケージのビルドを行い、ダウンロードリンクの付いたリリースの下書きを作る。
 8. 「Releases」で下書きを開き、必要なら自動で作られた文の上に紹介文を足す。ファイルを確かめて「Publish release」を選ぶ。公開した後は、タグとファイルを変えられないので、間違いは新しい版で直す。
-9. [Wiki](#wiki) を新しくする。
+9. [pypi.yml](../../.github/workflows/pypi.yml) が、リリースの wheel を PyPI に公開する。「Actions」タブで、成功したことを確かめる。失敗したら、失敗したジョブをもう一度動かす。
+10. [Wiki](#wiki) を新しくする。
+
+PyPI は、このリポジトリの environment `pypi` で動く `pypi.yml` からだけ、トークンなしで公開を受け付ける（trusted publishing）。どちらかの名前を変えるときは、先に PyPI のプロジェクトの設定で publisher を変える。
 
 ## Wiki
 

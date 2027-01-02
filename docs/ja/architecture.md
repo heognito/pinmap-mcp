@@ -60,8 +60,9 @@
 | `tests/fake_osm.py` | 小さな架空の地図のデータと、配布元の代わり |
 | `packaging/` | 設定の例、systemd のユニット、Arch Linux、Debian、npm のパッケージ |
 | `package.nix`、`nixos-module.nix`、`flake.nix` | Nix。`uv.lock` ではなく nixpkgs のライブラリを使う |
-| `.github/workflows/` | テストと、パッケージ付きのリリース |
+| `.github/workflows/` | テスト、パッケージ付きのリリース、PyPI への公開 |
 | `tools/release_notes.py` | リリースの文章を作る |
+| `tools/pypi_readme.py` | PyPI のページのために、README のリンクを絶対パスにする |
 | `tools/build_wiki.py` | これらの文書から、GitHub の Wiki のページを作る |
 
 `map.html` の `/*__LEAFLET_CSS__*/` などの印は、起動するときに `load_html` が中身に置き換える。
