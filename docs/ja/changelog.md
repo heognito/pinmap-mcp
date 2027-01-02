@@ -4,7 +4,7 @@
 
 書き方は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に従う。版の付け方は[開発に参加する](contributing.md#版の付け方)にある。
 
-## Unreleased
+## 1.2.0 - 2027-01-02
 
 ### 追加
 
