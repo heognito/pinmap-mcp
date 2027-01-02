@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parent.parent
 CPUS = {
     "64-bit PC (amd64)": ("amd64", "x64"),
     "64-bit ARM (arm64)": ("arm64", "arm64"),
-    "32-bit ARM (armhf, ARMv7)": ("armhf", "arm"),
 }
 
 
@@ -55,7 +54,7 @@ def notes(version: str, repository: str) -> str:
 |---|---|---|
 {rows}
 
-These packages contain Python. They work on Debian 12, Ubuntu 24.04 and others with glibc 2.36 or later.
+These packages contain Python. They work on Debian 12, Ubuntu 24.04 and others with glibc 2.34 or later.
 
 - **Debian, Ubuntu**: `sudo apt install ./<file>.deb`
 - **npm**: `npx --allow-remote=root -y {base}/{npm}` (on ARM, use the file for your computer)
