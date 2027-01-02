@@ -6,7 +6,6 @@ So they do not depend on the Python version of the system.
 
 import argparse
 import json
-import os
 import platform
 import shutil
 import subprocess
@@ -19,12 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
 NAME = "pinmap-mcp"
 PYTHON = "3.14"
-# platform.machine(): names of the CPU in Debian and in npm, and the oldest glibc.
-# The glibc of the Dockerfile counts only for 32-bit ARM, where a library is compiled
+# The oldest glibc that the libraries work with. Nothing is compiled here
+GLIBC = "2.34"
+# platform.machine(): names of the CPU in Debian and in npm
 CPUS = {
-    "x86_64": ("amd64", "x64", "2.34"),
-    "aarch64": ("arm64", "arm64", "2.34"),
-    "armv7l": ("armhf", "arm", "2.36"),
+    "x86_64": ("amd64", "x64"),
+    "aarch64": ("arm64", "arm64"),
 }
 # Parts of Python that the server does not need
 UNUSED = (
@@ -39,8 +38,8 @@ UNUSED = (
 )  # fmt: skip
 
 
-def run(*command: str | Path, **environment: str) -> None:
-    subprocess.run(command, check=True, cwd=ROOT, env=os.environ | environment)
+def run(*command: str | Path) -> None:
+    subprocess.run(command, check=True, cwd=ROOT)
 
 
 def remove(path: Path) -> None:
@@ -52,9 +51,7 @@ def remove(path: Path) -> None:
 
 def make_tree(tree: Path, work: Path) -> None:
     """The files that both packages contain."""
-    machine = platform.machine()
-    # By default, uv takes a Python for the old soft-float systems on 32-bit ARM
-    system = "linux-armv7-gnueabihf" if machine == "armv7l" else f"linux-{machine}-gnu"
+    system = f"linux-{platform.machine()}-gnu"
     run("uv", "python", "install", f"cpython-{PYTHON}-{system}", "--install-dir", work / "python", "--no-bin")
     [source] = [path for path in (work / "python").glob("cpython-*") if not path.is_symlink()]
     python = tree / "python"
@@ -74,8 +71,6 @@ def make_tree(tree: Path, work: Path) -> None:
     run("uv", "build", "-q", "--wheel", "-o", work / "wheel")
     [wheel] = (work / "wheel").glob("*.whl")
     [packages] = python.glob("lib/python3*/site-packages")
-    # Only cffi has no wheel for 32-bit ARM. $ORIGIN lets it find the library that is copied next to it below
-    compiled = ["--no-binary", "cffi"] if machine == "armv7l" else []
     install = [
         "uv",
         "pip",
@@ -87,15 +82,8 @@ def make_tree(tree: Path, work: Path) -> None:
         packages,
         "--no-deps",
     ]
-    run(
-        *install, "--only-binary", ":all:", *compiled, "--require-hashes", "-r", requirements,
-        LDFLAGS="-Wl,-rpath,'$ORIGIN'",
-    )  # fmt: skip
+    run(*install, "--only-binary", ":all:", "--require-hashes", "-r", requirements)
     run(*install, wheel)
-    if compiled:
-        [library] = Path("/usr/lib/arm-linux-gnueabihf").glob("libffi.so.8.*")
-        shutil.copy(library, packages / "libffi.so.8")
-        shutil.copy("/usr/share/doc/libffi-dev/copyright", packages / "libffi.LICENSE.txt")
     # Commands of the libraries, and files that name the build directory
     for path in [
         packages / "bin",
@@ -158,7 +146,7 @@ def make_npm(tree: Path, out: Path, version: str, cpu: str, url: str) -> None:
     (tree / "README.md").unlink()
 
 
-def make_deb(tree: Path, work: Path, out: Path, version: str, cpu: str, glibc: str, url: str) -> None:
+def make_deb(tree: Path, work: Path, out: Path, version: str, cpu: str, url: str) -> None:
     root = work / "deb"
     shutil.copytree(tree, root / "opt" / NAME)
 
@@ -189,7 +177,7 @@ def make_deb(tree: Path, work: Path, out: Path, version: str, cpu: str, glibc: s
         "Maintainer": "heognito",
         "Installed-Size": str(size // 1024),
         # Python uses the certificates of the system to download map data
-        "Depends": f"libc6 (>= {glibc}), libgcc-s1, ca-certificates",
+        "Depends": f"libc6 (>= {GLIBC}), libgcc-s1, ca-certificates",
         "Section": "web",
         "Priority": "optional",
         "Homepage": url,
@@ -222,14 +210,14 @@ def main() -> None:
     parser.add_argument("out", type=Path)
     parser.add_argument("--url", default="", help="URL of the repository on GitHub")
     args = parser.parse_args()
-    debian, npm, glibc = CPUS[platform.machine()]
+    debian, npm = CPUS[platform.machine()]
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     args.out.mkdir(parents=True, exist_ok=True)
     work = Path("/tmp/build")
     tree = work / "tree"
     tree.mkdir(parents=True)
     make_tree(tree, work)
-    make_deb(tree, work, args.out, version, debian, glibc, args.url)
+    make_deb(tree, work, args.out, version, debian, args.url)
     make_npm(tree, args.out, version, npm, args.url)
 
 

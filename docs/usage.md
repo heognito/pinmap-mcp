@@ -31,7 +31,7 @@
 | npm (Linux) | `npx --allow-remote=root -y <URL of the npm package in the releases>`. npm 12 refuses URLs without this option |
 | Arch Linux | `cd packaging/arch && makepkg -si` in a clone |
 
-The `.deb` and npm packages contain Python. They are for amd64, arm64 and 32-bit ARM (ARMv7), and need glibc 2.34 or later (2.36 on 32-bit ARM), such as Debian 12 or Ubuntu 24.04. They do not work on Alpine Linux.
+The `.deb` and npm packages contain Python. They are for amd64 and arm64, and need glibc 2.34 or later, such as Debian 12 or Ubuntu 24.04. They do not work on Alpine Linux.
 
 `uvx` keeps the version that it downloaded first. To update, run `uvx pinmap-mcp@latest` once. To pin a version, use `pinmap-mcp@<version>` (with Nix, add `?rev=<commit>` to the URL). For code that is not released yet, use `uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp`.
 

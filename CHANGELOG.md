@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [CO
 
 - The server is on PyPI, so `uvx pinmap-mcp` starts it
 
+### Removed
+
+- Packages for 32-bit ARM (armhf). 1.1.1 is the last version with them
+
 ### Fixed
 
 - The download stopped instead of trying again when a network answered with another page, such as a login page

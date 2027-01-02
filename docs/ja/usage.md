@@ -31,7 +31,7 @@
 | npm（Linux） | `npx --allow-remote=root -y <リリースにある npm のパッケージの URL>`。npm 12 では、このオプションがないと URL から入れられない |
 | Arch Linux | clone した場所で `cd packaging/arch && makepkg -si` |
 
-`.deb` と npm のパッケージには、Python も入っている。amd64、arm64、32 ビットの ARM（ARMv7）用で、glibc 2.34 以上（32 ビットの ARM は 2.36 以上）が要る。Debian 12 や Ubuntu 24.04 で使える。Alpine Linux では動かない。
+`.deb` と npm のパッケージには、Python も入っている。amd64 と arm64 用で、glibc 2.34 以上が要る。Debian 12 や Ubuntu 24.04 で使える。Alpine Linux では動かない。
 
 `uvx` は、最初にダウンロードした版を使い続ける。新しくするには、`uvx pinmap-mcp@latest` を 1 回実行する。版を固定するときは、`pinmap-mcp@<版>` と書く（Nix では、URL の後に `?rev=<コミット>` を付ける）。リリース前のコードを使うときは、`uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp` とする。
 
