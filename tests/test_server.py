@@ -5,6 +5,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from importlib.metadata import version
 
 import anyio
@@ -155,6 +156,18 @@ def test_without_overseas_data(tmp_path):
 def test_broken_overseas_data_does_not_stop_the_map(store):
     path = store.archive().path
     path.write_bytes(path.read_bytes()[:20_000])
+    result = show(store, places=[PARIS])
+    assert not result.is_error and OSM_META not in (result.meta or {})
+
+
+@pytest.mark.parametrize(
+    "error", [zlib.error("x"), EOFError(), OSError("x"), IndexError("x"), ValueError("x")]
+)
+def test_broken_tiles_do_not_stop_the_map(store, monkeypatch, error):
+    def broken(*_):
+        raise error
+
+    monkeypatch.setattr(store.archive(), "tile", broken)
     result = show(store, places=[PARIS])
     assert not result.is_error and OSM_META not in (result.meta or {})
 

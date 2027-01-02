@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [CO
 
 - The server is on PyPI, so `uvx pinmap-mcp` starts it
 
+### Fixed
+
+- The download stopped instead of trying again when a network answered with another page, such as a login page
+- The download did not start when the record of an unfinished download was broken
+- `show_map` failed when the map data on the disk was broken. Now it shows the rough map
+
 ## 1.1.1 - 2026-12-31
 
 ### Fixed

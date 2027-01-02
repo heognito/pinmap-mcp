@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 
 from pinmap_mcp.pmtiles import (
     FIRST_READ,
+    READ_ERRORS,
     Archive,
     Entry,
     FormatError,
@@ -56,6 +57,8 @@ CHUNK = 1 << 20
 SPARE = 2 * 10**9
 # Give up after this many failures in a row without any progress
 MAX_FAILURES = 8
+# What download.json contains
+STATE_KEYS = {"zoom", "key", "etag", "source_offset", "header_size", "data_length"}
 
 
 class DownloadError(Exception):
@@ -113,7 +116,7 @@ class Store:
             if self._archive is None or self._archive.path != path:
                 try:
                     self._archive = Archive(path)
-                except (OSError, FormatError) as error:
+                except READ_ERRORS as error:
                     logger.warning("Cannot read %s: %s", path, error)
                     continue
             return self._archive
@@ -125,7 +128,7 @@ class Store:
             state = json.loads(self._state.read_text(encoding="utf-8"))
             done = self._part.stat().st_size - state["header_size"]
             return max(0, min(99, done * 100 // state["data_length"]))
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):
             return None
 
     # ----- Download -----
@@ -152,7 +155,7 @@ class Store:
                     logger.info("Starting over: %s", error)
                     self._discard()
                     failures += 1
-                except (OSError, http.client.HTTPException, FormatError) as error:
+                except (*READ_ERRORS, http.client.HTTPException) as error:
                     failures = 1 if self._part_size() > before else failures + 1
                     logger.warning("Download interrupted: %s", error)
                 if failures >= MAX_FAILURES:
@@ -196,7 +199,9 @@ class Store:
             state = json.loads(self._state.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             state = None
-        if state is None or state["zoom"] != zoom or self._part_size() < state["header_size"]:
+        # Also start over if the file is broken or from another version
+        usable = isinstance(state, dict) and STATE_KEYS <= state.keys() and state["zoom"] == zoom
+        if not usable or self._part_size() < state["header_size"]:
             self._discard()
             state = self._start(zoom)
         self._fetch_data(state)
@@ -305,7 +310,7 @@ class Store:
             side = 1 << state["zoom"]
             if archive.tile(0, 0, 0) is None or archive.tile(state["zoom"], side // 2, side // 3) is None:
                 raise FormatError("a tile is missing")
-        except (OSError, EOFError, FormatError) as error:
+        except READ_ERRORS as error:
             raise SourceChanged(f"the downloaded file is broken: {error}") from error
         old = self._installed()
         name = f"osm-{state['key'].removesuffix('.pmtiles')}-z{state['zoom']}.pmtiles"
@@ -327,7 +332,10 @@ def _gb(size: int) -> str:
 def newest_build(timeout: float = TIMEOUT) -> tuple[str, str]:
     """Name and URL of the newest build that the view can draw."""
     with _open(BUILDS_URL, timeout=timeout) as response:
-        builds = json.load(response)
+        try:
+            builds = json.load(response)
+        except ValueError as error:  # For example the login page of a public network
+            raise OSError("the list of builds cannot be read") from error
     keys = [
         build["key"]
         for build in builds

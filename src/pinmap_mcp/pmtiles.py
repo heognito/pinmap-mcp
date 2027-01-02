@@ -6,6 +6,7 @@ Specification: https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md
 import functools
 import gzip
 import struct
+import zlib
 from bisect import bisect_right
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -23,6 +24,10 @@ _OFFSETS = struct.Struct("<11Q")
 
 class FormatError(ValueError):
     pass
+
+
+# What reading a file or a tile can raise when it is missing or broken. Broken data can fail anywhere
+READ_ERRORS = (OSError, EOFError, ValueError, IndexError, zlib.error)
 
 
 class Entry(NamedTuple):
