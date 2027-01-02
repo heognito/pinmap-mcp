@@ -4,6 +4,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [CONTRIBUTING.md](CONTRIBUTING.md#versions) explains the version numbers.
 
+## Unreleased
+
+### Added
+
+- The server is on PyPI, so `uvx pinmap-mcp` starts it
+
 ## 1.1.1 - 2026-12-31
 
 ### Fixed

@@ -23,8 +23,8 @@
 
 | 方法 | コマンド |
 |---|---|
-| インストールせずに試す | `uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp` |
-| コマンドとして入れる | `uv tool install git+https://github.com/heognito/pinmap-mcp` |
+| インストールせずに試す | `uvx pinmap-mcp` |
+| コマンドとして入れる | `uv tool install pinmap-mcp` |
 | clone した場所で動かす | `uv run pinmap-mcp` |
 | Nix | `nix run git+https://github.com/heognito/pinmap-mcp` |
 | Debian、Ubuntu | [リリース](../../../../releases/latest)から `.deb` をダウンロードし、`sudo apt install ./<ファイル>.deb` |
@@ -33,7 +33,7 @@
 
 `.deb` と npm のパッケージには、Python も入っている。amd64、arm64、32 ビットの ARM（ARMv7）用で、glibc 2.34 以上（32 ビットの ARM は 2.36 以上）が要る。Debian 12 や Ubuntu 24.04 で使える。Alpine Linux では動かない。
 
-版を固定するときは、URL の後に `@<タグかコミット>`（Nix では `?rev=<コミット>`）を付ける。
+`uvx` は、最初にダウンロードした版を使い続ける。新しくするには、`uvx pinmap-mcp@latest` を 1 回実行する。版を固定するときは、`pinmap-mcp@<版>` と書く（Nix では、URL の後に `?rev=<コミット>` を付ける）。リリース前のコードを使うときは、`uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp` とする。
 
 ## 設定
 
@@ -224,7 +224,7 @@ Arch Linux では、中のライブラリは Python のマイナーの版に合�
   "mcpServers": {
     "map": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/heognito/pinmap-mcp", "pinmap-mcp"]
+      "args": ["pinmap-mcp"]
     }
   }
 }

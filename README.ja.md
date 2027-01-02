@@ -34,7 +34,7 @@ AI との会話の中に、ピンを立てた地図を出す MCP サーバ。「
   "mcpServers": {
     "map": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/heognito/pinmap-mcp", "pinmap-mcp"]
+      "args": ["pinmap-mcp"]
     }
   }
 }
@@ -46,7 +46,7 @@ AI との会話の中に、ピンを立てた地図を出す MCP サーバ。「
 HTTP で動かすとき:
 
 ```sh
-uvx --from git+https://github.com/heognito/pinmap-mcp pinmap-mcp --transport streamable-http --port 8000
+uvx pinmap-mcp --transport streamable-http --port 8000
 # 接続先は http://127.0.0.1:8000/mcp
 ```
 

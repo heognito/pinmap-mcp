@@ -1,0 +1,38 @@
+# Uploads the wheel of a release to PyPI when a person publishes the release on GitHub.
+# PyPI trusts this file and the environment "pypi" by their names (trusted publishing), so there is no token.
+# Renaming one of them breaks it.
+# After a failure, run the failed job again, or choose "Run workflow" and select the tag instead of the branch
+name: PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Upload the wheel
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pinmap-mcp/
+    permissions:
+      contents: read
+      # Proves to PyPI that this workflow is running
+      id-token: write
+    steps:
+      # The same file that release.yml has built and tested. It fails if the release has no wheel of this version
+      - name: Download the wheel from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist
+          --pattern "pinmap_mcp-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          # So that it can run again
+          skip-existing: true

@@ -59,7 +59,7 @@ These packages contain Python. They work on Debian 12, Ubuntu 24.04 and others w
 
 - **Debian, Ubuntu**: `sudo apt install ./<file>.deb`
 - **npm**: `npx --allow-remote=root -y {base}/{npm}` (on ARM, use the file for your computer)
-- **Python, with [uv](https://docs.astral.sh/uv/)**: `uvx {base}/{wheel}` ([{wheel}]({base}/{wheel}))
+- **Python, with [uv](https://docs.astral.sh/uv/)**: `uvx pinmap-mcp@{version}` ([{wheel}]({base}/{wheel}))
 
 See [how to install and set up]({blob}/docs/usage.md) for Arch Linux, Nix and the settings of clients.
 

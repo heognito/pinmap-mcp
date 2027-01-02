@@ -94,7 +94,10 @@ The project follows [Semantic Versioning](https://semver.org/). Changes to these
 6. To try the builds without a tag, choose "Run workflow" for "Release" in the "Actions" tab.
 7. Tag it with `git tag -a v<version> -m "v<version>"`, and push the tag. [release.yml](.github/workflows/release.yml) runs all tests, builds the packages, and creates a draft of the release with links to them.
 8. Open the draft in "Releases", add an introduction above the generated text if you like, check the files, and choose "Publish release". After that, the tag and the files cannot be changed, so fix mistakes with a new version.
-9. Update the [wiki](#wiki).
+9. [pypi.yml](.github/workflows/pypi.yml) then uploads the wheel of the release to PyPI. See in the "Actions" tab that it worked. After a failure, run the failed job again.
+10. Update the [wiki](#wiki).
+
+PyPI accepts uploads only from `pypi.yml` in the environment `pypi` of this repository, without a token (trusted publishing). To rename one of them, first change the publisher in the settings of the project on PyPI.
 
 ## Wiki
 

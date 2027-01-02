@@ -24,6 +24,12 @@ dependencies = [
     "mcp>=2.3,<3",
 ]
 
+[project.urls]
+Homepage = "https://github.com/heognito/pinmap-mcp"
+Documentation = "https://github.com/heognito/pinmap-mcp/blob/main/docs/usage.md"
+Changelog = "https://github.com/heognito/pinmap-mcp/blob/main/CHANGELOG.md"
+Issues = "https://github.com/heognito/pinmap-mcp/issues"
+
 [project.scripts]
 pinmap-mcp = "pinmap_mcp.server:main"
 

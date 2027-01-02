@@ -60,8 +60,9 @@ model ──(names, coordinates)──▶ pinmap-mcp ◀──────(area 
 | `tests/fake_osm.py` | Small fake map data and a fake download server |
 | `packaging/` | Example settings, systemd units, packages for Arch Linux, Debian and npm |
 | `package.nix`, `nixos-module.nix`, `flake.nix` | Nix. Uses the libraries of nixpkgs, not `uv.lock` |
-| `.github/workflows/` | Tests, and the release with its packages |
+| `.github/workflows/` | Tests, the release with its packages, and the upload to PyPI |
 | `tools/release_notes.py` | Writes the text of a release |
+| `tools/pypi_readme.py` | Makes the links in the README absolute for the page on PyPI |
 | `tools/build_wiki.py` | Makes the pages of the GitHub wiki from these documents |
 
 `load_html` replaces `/*__LEAFLET_CSS__*/` and similar markers in `map.html` when the server starts.
