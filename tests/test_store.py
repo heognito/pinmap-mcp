@@ -126,3 +126,26 @@ def test_broken_files_are_ignored(tmp_path, store):
     assert store.progress() is None
     with pytest.raises(FormatError):
         Archive(tmp_path / "osm-20270101-z9.pmtiles")
+
+
+@pytest.mark.parametrize("state", ["{}", "[]", '{"zoom": 3}', "not JSON"])
+def test_broken_record_of_a_download(tmp_path, source, state):
+    (tmp_path / "download.json").write_text(state)
+    (tmp_path / "download.part").write_bytes(b"old")
+    store = Store(tmp_path)
+    assert store.progress() is None
+    store.download(3)
+    assert names(tmp_path) == ["download.lock", "osm-20260101-z3.pmtiles"]
+
+
+def test_another_page_instead_of_the_builds_is_tried_again(tmp_path, source, monkeypatch):
+    """As on a public network before the login."""
+    answers = []
+
+    def load(response):
+        answers.append(response.read())
+        return json.loads("<html>" if len(answers) < 3 else answers[-1])
+
+    monkeypatch.setattr(store_module.json, "load", load)
+    Store(tmp_path).download(3)
+    assert len(answers) == 3 and Store(tmp_path).archive().max_zoom == 3

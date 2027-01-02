@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from pinmap_mcp import config
 from pinmap_mcp.cache import TileCache
 from pinmap_mcp.geo import MAX_DISTANCE_KM, group_nearby, in_japan, unwrap
-from pinmap_mcp.pmtiles import FormatError
+from pinmap_mcp.pmtiles import READ_ERRORS
 from pinmap_mcp.store import MAX_ZOOM, DownloadError, Store, default_directory
 from pinmap_mcp.tiles import DETAILS, Detail, cut_out
 
@@ -161,7 +161,7 @@ def osm_map(
             # Until the download ends, the view shows the GSI map and the progress
             return {"progress": store.progress()}
         return cut_out(archive, unwrap(points), detail, japan)
-    except (OSError, EOFError, FormatError) as error:
+    except READ_ERRORS as error:
         logger.warning("Cannot read the OpenStreetMap data: %s", error)
         return None
 
